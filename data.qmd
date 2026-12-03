@@ -108,7 +108,7 @@ In this sample, the area under the receiver operating characteristic curve (AURO
 
 : Candidate time split for the validation exercise [@cohortreadme2026; @cohortcheck2026]
 
-The source README gives illustrative sample size calculations for GDM with 20 candidate parameters and pre-eclampsia with 15. A3 will reproduce the calculations using stated assumptions about expected performance, prevalence and model complexity [@cohortreadme2026; @riley2020].
+The source README gives illustrative sample size calculations for GDM with 20 candidate parameters and pre-eclampsia with 15. [A3](modules/a03-sample-size.qmd) recalculates sample size under documented inputs, with a sensitivity analysis [@cohortreadme2026; @riley2020].
 
 ## Reproduce and cite the simulation
 

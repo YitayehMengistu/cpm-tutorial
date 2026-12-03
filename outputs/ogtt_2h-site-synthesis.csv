@@ -1,0 +1,2 @@
+metric,sites,estimate,lower_95,upper_95,tau_squared_working_scale
+rmse,5,1.215344281736514,1.1977719038194847,1.2329166596535435,5.17293071792187e-05

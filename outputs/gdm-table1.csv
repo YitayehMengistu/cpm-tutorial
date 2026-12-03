@@ -1,0 +1,40 @@
+group,variable,category,observed,missing,median,q1,q3,percent_of_group
+all,age,,10000,0.0,31.0,28.0,34.0,
+all,bmi,,9676,324.0,25.2,21.9,29.2,
+all,map,,9794,206.0,82.0,77.0,87.33333333333333,
+all,fpg_booking,,9132,868.0,4.5,4.3,4.8,
+all,hba1c_booking,,7354,2646.0,33.0,31.0,36.0,
+all,plgf_mom,,4723,5277.0,1.02,0.81,1.26,
+all,ethnicity,European,6236,,,,,62.36
+all,ethnicity,South Asian,1994,,,,,19.94
+all,ethnicity,East Asian,1522,,,,,15.22
+all,ethnicity,Pacific,248,,,,,2.48
+all,parity,0,4464,,,,,44.64
+all,parity,1,3371,,,,,33.71
+all,parity,2,2165,,,,,21.65
+no event,age,,8342,0.0,31.0,27.0,34.0,
+no event,bmi,,8065,277.0,24.6,21.4,28.2,
+no event,map,,8178,164.0,81.66666666666667,76.66666666666667,87.0,
+no event,fpg_booking,,7600,742.0,4.5,4.2,4.7,
+no event,hba1c_booking,,5965,2377.0,33.0,31.0,35.0,
+no event,plgf_mom,,3890,4452.0,1.01,0.81,1.25,
+no event,ethnicity,European,5452,,,,,65.35602972908175
+no event,ethnicity,South Asian,1492,,,,,17.88539918484776
+no event,ethnicity,East Asian,1241,,,,,14.876528410453128
+no event,ethnicity,Pacific,157,,,,,1.882042675617358
+no event,parity,0,3929,,,,,47.09901702229681
+no event,parity,1,2741,,,,,32.857827859026614
+no event,parity,2,1672,,,,,20.043155118676577
+event,age,,1658,0.0,33.0,29.0,36.0,
+event,bmi,,1611,47.0,29.3,25.4,33.7,
+event,map,,1616,42.0,84.66666666666667,79.33333333333333,90.0,
+event,fpg_booking,,1532,126.0,4.9,4.7,5.1,
+event,hba1c_booking,,1389,269.0,36.0,34.0,38.0,
+event,plgf_mom,,833,825.0,1.04,0.82,1.31,
+event,ethnicity,European,784,,,,,47.28588661037394
+event,ethnicity,South Asian,502,,,,,30.277442702050664
+event,ethnicity,East Asian,281,,,,,16.9481302774427
+event,ethnicity,Pacific,91,,,,,5.48854041013269
+event,parity,1,630,,,,,37.997587454764776
+event,parity,0,535,,,,,32.26779252110977
+event,parity,2,493,,,,,29.73462002412545

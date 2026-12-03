@@ -138,7 +138,7 @@ A Conda **environment** keeps the Python version and packages for this course to
 ```bash
 conda create --name cpm python=3.12 pip
 conda activate cpm
-python -m pip install numpy pandas matplotlib statsmodels patsy scikit-learn pmsampsize dcurves jupyterlab ipykernel
+python -m pip install numpy pandas matplotlib statsmodels patsy 'scikit-learn>=1.8' pmsampsize dcurves jupyterlab ipykernel
 python -m pip check
 python -m ipykernel install --user --name cpm --display-name "Python (cpm)"
 python --version

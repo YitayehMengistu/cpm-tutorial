@@ -1,0 +1,9 @@
+topic,module,worked-report entry
+Title and purpose,A1; B1,"Identify target, type of prediction and development or evaluation."
+Population and setting,A0; A1,"Give eligibility, case mix, centres and calendar years."
+Outcome and predictions,A1; A6,"Specify outcome, timing, proposed predictors and prediction horizon."
+Study methods,A5; A7; A9,"Describe missingness, modelling and validation design."
+Analysis sample,A4; A13,Report numbers analysed with event counts for binary outcomes.
+Performance,A10; A13; B6,Report relevant estimates with confidence intervals and intended comparison.
+Interpretation,A14; A15,Summarise relevance and uncertainty and distinguish the simulation from clinical use.
+Open science,A2; A14,"Direct readers to registration, model or code where available."

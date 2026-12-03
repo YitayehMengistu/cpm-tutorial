@@ -1,0 +1,174 @@
+---
+title: "A11. Stability and uncertainty"
+description: "Measure how much individual predictions change when the full development procedure is repeated"
+date-modified: last-modified
+engine: markdown
+---
+
+::: {.callout-note}
+## In one sentence
+
+Measure how much individual predictions change when the full development procedure is repeated [@rileycollins2023; @riley2025bmj].
+:::
+
+## Why it matters
+
+Average calibration can hide substantial changes in a particular person’s risk. In the four levels of stability, examine changes in the mean prediction, outcome groups, patient subgroups and the individual predictions [@rileycollins2023].
+
+## Decisions you must make
+
+- Fit 500–1,000 bootstrap models with the same procedure, then score each original person with each refit [@rileycollins2023].
+- Compare each refit with the original prediction. Review the mean absolute prediction difference, prediction instability plot and the fraction of decisions changing at a specified threshold [@rileycollins2023; @riley2025bmj].
+- Compare net-benefit curves across refits and distinguish stability from evaluation confidence intervals for a locked model [@rileycollins2023; @vickers2019].
+
+::: {.callout-tip}
+## Do
+
+Show a central 95% range of refitted predictions for the worked example and explain that it reflects variation in model development [@riley2025bmj].
+:::
+
+::: {.callout-warning}
+## Avoid
+
+When risk crosses a decision threshold under plausible refits, revisit the evidence, model complexity and size of the development sample [@rileycollins2023; @riley2020].
+:::
+
+## Side-by-side command map
+
+Run these commands from the directory containing `_quarto.yml`. Stata uses the configured course Python environment for the shared validation calculations. R uses native code for the benchmarks, resampling and updating, with the shared comparison engine in A8 and B4 [@courseimplementation; @statapython].
+
+| Task | Stata | R | Python |
+|---|---|---|---|
+| Run the example for GDM (common) | `do scripts/a11-stability.do gdm` | `Rscript scripts/a11-stability.R gdm` | `python scripts/a11-stability.py --outcome gdm` |
+
+: Entry points for the same example [@statapython; @rmanual; @pythondocs]
+
+## Code
+
+:::: {.panel-tabset group="language"}
+
+### Stata
+
+```stata
+* Stability and uncertainty
+* Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+* Run from the Quarto project folder. Stata 18/19 with course Python.
+* Timing: seconds for tables, several minutes for resampling or tuning.
+args outcome reps
+do "scripts/cpm-course.do" "a11" "`outcome'" "`reps'"
+```
+
+### R
+
+```r
+# Stability and uncertainty
+# Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+# R 4.5.0 for the core worked examples. Run from the Quarto project folder.
+# Timing: seconds for tables, several minutes for resampling or tuning.
+source("scripts/cpm-course.R")
+arguments <- commandArgs(trailingOnly = TRUE)
+outcome <- if (length(arguments) >= 1L) arguments[1] else NULL
+repetitions <- if (length(arguments) >= 2L) as.integer(arguments[2]) else 500L
+course_run("a11", outcome = outcome, reps = repetitions)
+```
+
+### Python
+
+```python
+"""Stability and uncertainty.
+
+Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+Python 3.12.16. Timing: seconds for tables, minutes for resampling or tuning.
+Run from the Quarto project folder.
+"""
+from cpm_examples import main
+
+if __name__ == "__main__":
+    main("a11")
+```
+
+::::
+
+### Downloads
+
+- [Stata do-file](../scripts/a11-stability.do)
+- [R script](../scripts/a11-stability.R)
+- [Python script](../scripts/a11-stability.py)
+- [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+
+## What you should see
+
+:::: {.panel-tabset group="outcome"}
+
+### GDM (common)
+
+| Refits | Mean absolute prediction change | Median width | Threshold | Mean decision-change fraction |
+| ---: | ---: | ---: | ---: | ---: |
+| 500 | 0.009 | 0.03 | 0.1 | 0.02 |
+
+: GDM (common) worked results [@courseimplementation]
+
+[Download the full table](../outputs/gdm-stability.csv). [Decision instability](../outputs/gdm-decision-instability.csv).
+
+![For each illustrated pregnancy, vertical intervals show how predictions varied across refitted models](../outputs/gdm-instability.svg){fig-alt='For each illustrated pregnancy, vertical intervals show how predictions varied across refitted models'}
+
+![Calibration curves for a sample of refitted models, with the original estimate emphasised](../outputs/gdm-calibration-instability.svg)
+
+
+### Pre-eclampsia (rare)
+
+| Refits | Mean absolute prediction change | Median width | Threshold | Mean decision-change fraction |
+| ---: | ---: | ---: | ---: | ---: |
+| 500 | 0.004 | 0.01 | 0.02 | 0.05 |
+
+: Pre-eclampsia (rare) worked results [@courseimplementation]
+
+[Download the full table](../outputs/preeclampsia-stability.csv). [Decision instability](../outputs/preeclampsia-decision-instability.csv).
+
+![For each illustrated pregnancy, vertical intervals show how predictions varied across refitted models](../outputs/preeclampsia-instability.svg){fig-alt='For each illustrated pregnancy, vertical intervals show how predictions varied across refitted models'}
+
+![Calibration curves for a sample of refitted models, with the original estimate emphasised](../outputs/preeclampsia-calibration-instability.svg)
+
+
+::::
+
+## Scenario switches
+
+See how the fraction of decisions changing varies with the threshold and the outcome. [@courseimplementation]
+
+Use `preeclampsia` as the outcome argument in the Stata and R command map, or `--outcome preeclampsia` in `scripts/a11-stability.py` [@courseimplementation].
+
+## Troubleshooting
+
+- If the analysis CSV cannot be found, reopen your terminal or statistical editor in the Quarto project directory [@cpmtutorial2026].
+- Check the software versions and package installation in [Set-up](../setup.qmd). For Stata’s bridge, use `python query` to confirm the course environment [@statapython; @cpmtutorial2026].
+- If a fit reports separation or imputation failure, check the training sample, predictor coding and event counts before comparing results [@puhr2017; @vanbuuren2018].
+
+## Write it up
+
+**Results.** State which parts of the development procedure were refitted. Report absolute changes on the probability scale, with 0.01 corresponding to one percentage point [@rileycollins2023].
+
+::: {.callout-note collapse="true"}
+## TRIPOD+AI and PROBAST+AI
+
+Record the decisions and results from this step in the [reporting and appraisal worksheets](a14-reporting.qmd#reporting-worksheets). Use the applicable items for development and evaluation [@collins2024; @moons2025].
+:::
+
+## Further reading
+
+- [@rileycollins2023]
+- [@riley2025bmj]
+- [@martin2021]
+- [@riley2020]
+
+## Check your understanding
+
+1. Why can ranking remain similar when individual risks vary?
+2. How would you explain a risk estimate that changes the decision across refits?
+
+Continue with [A12. Presenting the model](a12-presenting-model.qmd).
+
+## References
+
+::: {#refs}
+:::

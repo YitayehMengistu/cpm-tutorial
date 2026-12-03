@@ -1,0 +1,192 @@
+---
+title: "A10. Performance assessment"
+description: "Evaluate discrimination, calibration and clinical utility on the locked later cohort"
+date-modified: last-modified
+engine: markdown
+---
+
+::: {.callout-note}
+## In one sentence
+
+Evaluate discrimination, calibration and clinical utility on the locked later cohort [@vancalster2025; @riley2024part2].
+:::
+
+## Why it matters
+
+AUROC measures the chance of ranking a person with an event above a person without one. Calibration asks whether the level of predicted risk agrees with the observed outcome. Net benefit weights the consequences of decisions [@vancalster2025; @vickers2019].
+
+## Decisions you must make
+
+- Report AUROC, observed-to-expected ratio, offset intercept, calibration slope and smoothed calibration. Report percentile intervals on fixed later-cohort predictions and pointwise bands on the calibration curve [@vancalster2025; @vancalster2016].
+- Show risk distributions by outcome and decision curves for the A1 threshold ranges. At the chosen illustrative thresholds, report sensitivity, specificity, positive and negative predictive values, and the number flagged per 1,000 [@vickers2019; @vancalster2025].
+- Report Brier error and scaled Brier, likelihood-based R² and calibration errors ICI, E50 and E90. Include subgroup and site counts when interpreting estimates [@assel2017; @austin2019; @collins2024].
+
+::: {.callout-tip}
+## Do
+
+Compare the same metrics for a prespecified added marker. Use the supplied simulator truth only after fitting and distinguish that reference from a booking model [@cohortcheck2026; @cohortgenerator2026; @vancalster2025].
+:::
+
+::: {.callout-warning}
+## Avoid
+
+Interpret performance as a group of measures. A Brier score describes prediction error, and a decision curve addresses the consequences of action. Avoid relying on accuracy, F1 or reclassification indices to choose a clinical model [@assel2017; @kerr2014; @vancalster2025].
+:::
+
+## Calibration hierarchy
+
+Mean calibration compares overall averages. Weak calibration examines the intercept and slope. Moderate calibration asks whether observed frequencies agree with predictions across the spectrum. Strong calibration concerns agreement within all predictor profiles and is harder to establish [@vancalster2016].
+
+## Side-by-side command map
+
+Run these commands from the directory containing `_quarto.yml`. Stata uses the configured course Python environment for the shared validation calculations. R uses native code for the benchmarks, resampling and updating, with the shared comparison engine in A8 and B4 [@courseimplementation; @statapython].
+
+| Task | Stata | R | Python |
+|---|---|---|---|
+| Run the example for GDM (common) | `do scripts/a10-performance.do gdm` | `Rscript scripts/a10-performance.R gdm` | `python scripts/a10-performance.py --outcome gdm` |
+
+: Entry points for the same example [@statapython; @rmanual; @pythondocs]
+
+## Code
+
+:::: {.panel-tabset group="language"}
+
+### Stata
+
+```stata
+* Performance assessment
+* Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+* Run from the Quarto project folder. Stata 18/19 with course Python.
+* Timing: seconds for tables, several minutes for resampling or tuning.
+args outcome reps
+do "scripts/cpm-course.do" "a10" "`outcome'" "`reps'"
+```
+
+### R
+
+```r
+# Performance assessment
+# Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+# R 4.5.0 for the core worked examples. Run from the Quarto project folder.
+# Timing: seconds for tables, several minutes for resampling or tuning.
+source("scripts/cpm-course.R")
+arguments <- commandArgs(trailingOnly = TRUE)
+outcome <- if (length(arguments) >= 1L) arguments[1] else NULL
+repetitions <- if (length(arguments) >= 2L) as.integer(arguments[2]) else 500L
+course_run("a10", outcome = outcome, reps = repetitions)
+```
+
+### Python
+
+```python
+"""Performance assessment.
+
+Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+Python 3.12.16. Timing: seconds for tables, minutes for resampling or tuning.
+Run from the Quarto project folder.
+"""
+from cpm_examples import main
+
+if __name__ == "__main__":
+    main("a10")
+```
+
+::::
+
+### Downloads
+
+- [Stata do-file](../scripts/a10-performance.do)
+- [R script](../scripts/a10-performance.R)
+- [Python script](../scripts/a10-performance.py)
+- [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+
+## What you should see
+
+:::: {.panel-tabset group="outcome"}
+
+### GDM (common)
+
+| Metric | Estimate | 95% lower | 95% upper |
+| --- | ---: | ---: | ---: |
+| O/E | 1.201 | 1.121 | 1.285 |
+| Brier error | 0.108 | 0.1 | 0.116 |
+| AUROC | 0.856 | 0.839 | 0.873 |
+| Offset intercept | 0.312 | 0.194 | 0.433 |
+| Slope | 1.045 | 0.963 | 1.131 |
+| Integrated calibration index | 0.033 | 0.022 | 0.046 |
+
+: GDM (common) worked results [@courseimplementation]
+
+[Download the full table](../outputs/gdm-temporal-metrics.csv). [Temporal subgroups](../outputs/gdm-temporal-subgroups.csv). [Temporal decision](../outputs/gdm-temporal-decision.csv). [Temporal curves](../outputs/gdm-temporal-curves.csv). [Comparison with simulator-only risks](../outputs/gdm-truth-comparison.csv). [Hba1c added value](../outputs/gdm-hba1c-added-value.csv).
+
+![Calibration curve on later pregnancies with a diagonal reference line and pointwise bootstrap bands](../outputs/gdm-temporal-calibration.svg){fig-alt='Calibration curve on later pregnancies with a diagonal reference line and pointwise bootstrap bands'}
+
+![Net benefit of the locked model and reference rules over the teaching threshold range](../outputs/gdm-temporal-decision.svg)
+
+![Distributions of predicted risks for pregnancies with and without the outcome](../outputs/gdm-temporal-risk.svg)
+
+
+### Pre-eclampsia (rare)
+
+| Metric | Estimate | 95% lower | 95% upper |
+| --- | ---: | ---: | ---: |
+| O/E | 1.07 | 0.871 | 1.312 |
+| Brier error | 0.028 | 0.023 | 0.034 |
+| AUROC | 0.747 | 0.69 | 0.799 |
+| Offset intercept | 0.075 | -0.153 | 0.3 |
+| Slope | 0.873 | 0.693 | 1.08 |
+| Integrated calibration index | 0.003 | 0.001 | 0.01 |
+
+: Pre-eclampsia (rare) worked results [@courseimplementation]
+
+[Download the full table](../outputs/preeclampsia-temporal-metrics.csv). [Temporal subgroups](../outputs/preeclampsia-temporal-subgroups.csv). [Temporal decision](../outputs/preeclampsia-temporal-decision.csv). [Temporal curves](../outputs/preeclampsia-temporal-curves.csv). [Comparison with simulator-only risks](../outputs/preeclampsia-truth-comparison.csv).
+
+![Calibration curve on later pregnancies with a diagonal reference line and pointwise bootstrap bands](../outputs/preeclampsia-temporal-calibration.svg){fig-alt='Calibration curve on later pregnancies with a diagonal reference line and pointwise bootstrap bands'}
+
+![Net benefit of the locked model and reference rules over the teaching threshold range](../outputs/preeclampsia-temporal-decision.svg)
+
+![Distributions of predicted risks for pregnancies with and without the outcome](../outputs/preeclampsia-temporal-risk.svg)
+
+
+::::
+
+## Scenario switches
+
+Keep the model fixed and change the threshold using the prespecified ranges from A1. [@courseimplementation]
+
+Use `preeclampsia` as the outcome argument in the Stata and R command map, or `--outcome preeclampsia` in `scripts/a10-performance.py` [@courseimplementation].
+
+## Troubleshooting
+
+- If the analysis CSV cannot be found, reopen your terminal or statistical editor in the Quarto project directory [@cpmtutorial2026].
+- Check the software versions and package installation in [Set-up](../setup.qmd). For Stata’s bridge, use `python query` to confirm the course environment [@statapython; @cpmtutorial2026].
+- If a fit reports separation or imputation failure, check the training sample, predictor coding and event counts before comparing results [@puhr2017; @vanbuuren2018].
+
+## Write it up
+
+**Results.** Describe agreement in the average risk and in the spread of risks, then assess the smooth calibration curve near thresholds. State whether net benefit exceeds the reference rules over the intended range and report precision [@vancalster2016; @vancalster2025; @vickers2019].
+
+::: {.callout-note collapse="true"}
+## TRIPOD+AI and PROBAST+AI
+
+Record the decisions and results from this step in the [reporting and appraisal worksheets](a14-reporting.qmd#reporting-worksheets). Use the applicable items for development and evaluation [@collins2024; @moons2025].
+:::
+
+## Further reading
+
+- [@vancalster2025]
+- [@vancalster2016]
+- [@austin2019]
+- [@vickers2019]
+
+## Check your understanding
+
+1. How could the AUROC be unchanged after risks are shifted upward?
+2. When does a Brier difference fail to answer a clinical decision question?
+
+Continue with [A11. Stability and uncertainty](a11-stability.qmd).
+
+## References
+
+::: {#refs}
+:::

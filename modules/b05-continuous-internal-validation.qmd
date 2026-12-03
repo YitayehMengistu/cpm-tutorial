@@ -1,0 +1,150 @@
+---
+title: "B05. Internal validation for continuous outcomes"
+description: "Estimate optimism in continuous prediction and check transport across hospitals"
+date-modified: last-modified
+engine: markdown
+---
+
+::: {.callout-note}
+## In one sentence
+
+Estimate optimism in continuous prediction and check transport across hospitals [@steyerberg2001; @steyerberg2016].
+:::
+
+## Why it matters
+
+An apparent residual error is measured on data used to build the model and can be optimistic. As in A9, the resampling comparison estimates the change for comparable new records [@steyerberg2001; @collins2024part1].
+
+## Decisions you must make
+
+- Refit the full workflow in each bootstrap draw. Compare R², mean calibration, slope, RMSE and MAE in the resample and original data. Preserve the sign of the optimism estimate [@steyerberg2001; @vancalster2025].
+- Use repeated cross-validation or nested tuning where needed. Hold out each hospital and booking year to examine heterogeneity, and use past-to-future evaluation for a chronological use case [@steyerberg2016; @debray2023].
+- If the optimism-corrected slope suggests overfit, explore uniform shrinkage and recalculate the intercept from the development means. Evaluate the complete resulting procedure [@steyerberg2001; @collins2024part1].
+
+::: {.callout-tip}
+## Do
+
+Report variability across resamples and sites, alongside optimism-corrected average performance [@debray2023; @rileycollins2023].
+:::
+
+::: {.callout-warning}
+## Avoid
+
+Use a final locked chronological evaluation for claims about future performance [@riley2024part2].
+:::
+
+## Side-by-side command map
+
+Run these commands from the directory containing `_quarto.yml`. Stata uses the configured course Python environment for the shared validation calculations. R uses native code for the benchmarks, resampling and updating, with the shared comparison engine in A8 and B4 [@courseimplementation; @statapython].
+
+| Task | Stata | R | Python |
+|---|---|---|---|
+| Run the example for 2-hour glucose | `do scripts/b05-continuous-internal-validation.do ogtt_2h` | `Rscript scripts/b05-continuous-internal-validation.R ogtt_2h` | `python scripts/b05-continuous-internal-validation.py --outcome ogtt_2h` |
+
+: Entry points for the same example [@statapython; @rmanual; @pythondocs]
+
+## Code
+
+:::: {.panel-tabset group="language"}
+
+### Stata
+
+```stata
+* Internal validation for continuous outcomes
+* Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+* Run from the Quarto project folder. Stata 18/19 with course Python.
+* Timing: seconds for tables, several minutes for resampling or tuning.
+args outcome reps
+do "scripts/cpm-course.do" "b05" "`outcome'" "`reps'"
+```
+
+### R
+
+```r
+# Internal validation for continuous outcomes
+# Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+# R 4.5.0 for the core worked examples. Run from the Quarto project folder.
+# Timing: seconds for tables, several minutes for resampling or tuning.
+source("scripts/cpm-course.R")
+arguments <- commandArgs(trailingOnly = TRUE)
+outcome <- if (length(arguments) >= 1L) arguments[1] else NULL
+repetitions <- if (length(arguments) >= 2L) as.integer(arguments[2]) else 500L
+course_run("b05", outcome = outcome, reps = repetitions)
+```
+
+### Python
+
+```python
+"""Internal validation for continuous outcomes.
+
+Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+Python 3.12.16. Timing: seconds for tables, minutes for resampling or tuning.
+Run from the Quarto project folder.
+"""
+from cpm_examples import main
+
+if __name__ == "__main__":
+    main("b05")
+```
+
+::::
+
+### Downloads
+
+- [Stata do-file](../scripts/b05-continuous-internal-validation.do)
+- [R script](../scripts/b05-continuous-internal-validation.R)
+- [Python script](../scripts/b05-continuous-internal-validation.py)
+- [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+
+## What you should see
+
+| Metric | Apparent | Optimism | Corrected |
+| --- | ---: | ---: | ---: |
+| R² | 0.3 | 0.002 | 0.298 |
+| Mean error | 0 | -0.001 | 0.001 |
+| Slope | 1 | 0.003 | 0.997 |
+| RMSE | 1.213 | -0.002 | 1.215 |
+| MAE | 0.973 | -0.001 | 0.975 |
+
+: 2-hour glucose worked results [@courseimplementation]
+
+[Download the full table](../outputs/ogtt_2h-optimism.csv). [Leave-one-site-out validation](../outputs/ogtt_2h-leave-site-out.csv). [Leave-one-year-out evaluation](../outputs/ogtt_2h-leave-year-out.csv). [Random-effects summary by site](../outputs/ogtt_2h-site-synthesis.csv).
+
+
+## Scenario switches
+
+Compare RMSE on the apparent, corrected and held-out hospital assessments. [@courseimplementation]
+
+## Troubleshooting
+
+- If the analysis CSV cannot be found, reopen your terminal or statistical editor in the Quarto project directory [@cpmtutorial2026].
+- Check the software versions and package installation in [Set-up](../setup.qmd). For Stata’s bridge, use `python query` to confirm the course environment [@statapython; @cpmtutorial2026].
+- If a fit reports separation or imputation failure, check the training sample, predictor coding and event counts before comparing results [@puhr2017; @vanbuuren2018].
+
+## Write it up
+
+**Results.** Report the original and corrected RMSE and R², each site’s error, and whether the model systematically overestimates or underestimates measured glucose [@debray2023; @vancalster2025].
+
+::: {.callout-note collapse="true"}
+## TRIPOD+AI and PROBAST+AI
+
+Record the decisions and results from this step in the [reporting and appraisal worksheets](a14-reporting.qmd#reporting-worksheets). Use the applicable items for development and evaluation [@collins2024; @moons2025].
+:::
+
+## Further reading
+
+- [@steyerberg2001]
+- [@steyerberg2016]
+- [@vancalster2025]
+
+## Check your understanding
+
+1. Which error measure retains the original clinical unit?
+2. How would you check whether better apparent fit improves held-out predictions?
+
+Continue with [B06. Continuous performance and decision curves](b06-continuous-performance.qmd).
+
+## References
+
+::: {#refs}
+:::

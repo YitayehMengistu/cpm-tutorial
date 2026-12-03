@@ -1,0 +1,4 @@
+prevalence,target_log_oe_half_width,minimum_n_for_oe_only
+0.029,0.1,12863
+0.029,0.2,3216
+0.029,0.3,1430

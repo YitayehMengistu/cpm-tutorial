@@ -1,0 +1,2 @@
+outcome,refits,mean_abs_difference,median_interval_width,threshold,mean_decision_flip_fraction
+gdm,500,0.009112898183880133,0.030043203784094502,0.1,0.0203664

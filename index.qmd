@@ -9,7 +9,7 @@ Start with [A0. Set-up](modules/a00-setup.qmd). Choose Stata, R or Python, follo
 
 The [teaching cohort](data.qmd) represents 10,000 fictional pregnancies across five hospitals [@cohortreadme2026]. Use the results for learning and software checks [@cohortreadme2026].
 
-The roadmap links to each available lesson. [A1. Problem identification and framing](modules/a01-framing.qmd) includes a worksheet with worked examples for both outcomes [@cpmtutorial2026].
+Part A works through gestational diabetes and pre-eclampsia. Part B covers 2-hour glucose as a continuous outcome. Each analysis lesson includes language tabs and downloadable scripts, tables or figures [@cpmtutorial2026; @courseimplementation].
 
 ## Part A. Binary outcomes {#part-a-binary-outcomes}
 
@@ -19,20 +19,20 @@ A binary outcome has two recorded values, such as 1 for an event and 0 for no ev
 |---|---|
 | [A0. Set-up](modules/a00-setup.qmd) | Working software, a site preview and checks on the teaching data |
 | [A1. Problem identification and framing](modules/a01-framing.qmd) | A one-page prediction question and intended decision |
-| A2. Existing models, protocol and registration | A develop, validate or update decision and a protocol outline |
-| A3. Sample size | Minimum sample size and events, plus a parameter budget |
-| A4. Data preparation and exploration | A cohort summary, data checks and distributions |
-| A5. Missing data | A description of missingness and an imputation plan |
-| A6. Predictors and functional form | Pre-specified predictors, coding and parameter count |
-| A7. Logistic regression benchmark | A fitted model and its complete equation |
-| A8. Alternative modelling methods | A comparison of penalised regression and tree-based methods |
-| A9. Internal validation | Estimates of optimism and an internal–external validation across sites |
-| A10. Performance assessment | Measures of discrimination, calibration and clinical utility |
-| A11. Stability and uncertainty | Stability plots and uncertainty in individual estimates |
-| A12. Presenting the model | The complete equation and a worked example |
-| A13. External validation and updating | A validation plan and a worked model update |
-| A14. Reporting and appraisal | TRIPOD+AI and PROBAST+AI templates |
-| A15. Beyond validation | An overview of impact evaluation and monitoring |
+| [A2. Existing models, protocol and registration](modules/a02-existing-models.qmd) | A develop, validate or update decision and a protocol outline |
+| [A3. Sample size](modules/a03-sample-size.qmd) | Minimum sample size and events, plus a parameter budget |
+| [A4. Data preparation and exploration](modules/a04-data-exploration.qmd) | A cohort summary, data checks and distributions |
+| [A5. Missing data](modules/a05-missing-data.qmd) | A description of missingness and an imputation plan |
+| [A6. Predictors and functional form](modules/a06-predictors.qmd) | Pre-specified predictors, coding and parameter count |
+| [A7. Logistic regression benchmark](modules/a07-logistic-benchmark.qmd) | A fitted model and its complete equation |
+| [A8. Alternative modelling methods](modules/a08-alternative-models.qmd) | A comparison of penalised regression and tree-based methods |
+| [A9. Internal validation](modules/a09-internal-validation.qmd) | Estimates of optimism and an internal–external validation across sites |
+| [A10. Performance assessment](modules/a10-performance.qmd) | Measures of discrimination, calibration and clinical utility |
+| [A11. Stability and uncertainty](modules/a11-stability.qmd) | Stability plots and uncertainty in individual estimates |
+| [A12. Presenting the model](modules/a12-presenting-model.qmd) | The complete equation and a worked example |
+| [A13. External validation and updating](modules/a13-external-validation.qmd) | A validation plan and a worked model update |
+| [A14. Reporting and appraisal](modules/a14-reporting.qmd) | TRIPOD+AI and PROBAST+AI templates |
+| [A15. Beyond validation](modules/a15-beyond-validation.qmd) | An overview of impact evaluation and monitoring |
 
 : Part A roadmap [@cpmtutorial2026]
 
@@ -42,18 +42,18 @@ Part B uses the glucose measurement at two hours in mmol/L [@cohortreadme2026].
 
 | Module | Topic |
 |---|---|
-| B1 | Framing and sample size |
-| B2 | Outcome distribution and preparation |
-| B3 | Linear regression with splines |
-| B4 | Alternative modelling methods |
-| B5 | Internal validation |
-| B6 | Performance assessment |
-| B7 | External validation and updating |
-| B8 | Reporting and appraisal |
+| [B1](modules/b01-continuous-sample-size.qmd) | Framing and sample size |
+| [B2](modules/b02-continuous-distribution.qmd) | Outcome distribution and preparation |
+| [B3](modules/b03-linear-benchmark.qmd) | Linear regression with splines |
+| [B4](modules/b04-continuous-alternatives.qmd) | Alternative modelling methods |
+| [B5](modules/b05-continuous-internal-validation.qmd) | Internal validation |
+| [B6](modules/b06-continuous-performance.qmd) | Performance assessment |
+| [B7](modules/b07-continuous-external-validation.qmd) | External validation and updating |
+| [B8](modules/b08-continuous-reporting.qmd) | Reporting and appraisal |
 
 : Part B roadmap [@cpmtutorial2026]
 
-For related guidance, use the [Prognosis Methods Hub](https://yitayehmengistu.github.io/prognosis-methods-hub-site/) and the [Prognosis Research Group guidance](https://www.prognosisresearch.com/guidance) [@prognosishub; @prognosisguidance].
+For related guidance, use the [Prognosis Methods Hub](https://yitayehmengistu.github.io/prognosis-methods-hub-site/), the [GDM Risk Prediction Models Registry evidence catalogue](https://living-gdm-prediction-model-registry.onrender.com/catalogue) and the [Prognosis Research Group guidance](https://www.prognosisresearch.com/guidance) [@prognosishub; @gdmregistry; @prognosisguidance].
 
 ## References
 

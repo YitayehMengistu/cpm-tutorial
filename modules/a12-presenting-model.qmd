@@ -1,0 +1,169 @@
+---
+title: "A12. Presenting the model"
+description: "Publish enough detail for someone else to reproduce a prediction"
+date-modified: last-modified
+engine: markdown
+---
+
+::: {.callout-note}
+## In one sentence
+
+Publish enough detail for someone else to reproduce a prediction [@bonnett2019; @collins2024].
+:::
+
+## Why it matters
+
+A readable report connects the patient’s measurements, the feature calculations, the linear predictor and the resulting probability. A list of odds ratios leaves out the intercept and the complete prediction calculation [@bonnett2019].
+
+## Decisions you must make
+
+- Give the intercept, every coefficient, reference categories, units, centring, scaling, knots and deployment imputer. Link the portable model and its coefficient CSV [@bonnett2019; @collins2024].
+- For the example patient, multiply each term value by its coefficient, sum including the intercept, and apply the inverse-logit transformation [@bonnett2019; @cohortcheck2026].
+- Provide the uncertainty from the development refits and a fact sheet with intended use, population, validation context and an explicit teaching purpose [@riley2025bmj; @collins2024].
+
+::: {.callout-tip}
+## Do
+
+Use a reproducible worked calculation to check a future calculator, nomogram or risk chart [@bonnett2019].
+:::
+
+::: {.callout-warning}
+## Avoid
+
+Treat any points score as a simplified model that needs its own calibration and utility check [@bonnett2019; @vancalster2025].
+:::
+
+## Worked patient
+
+Use age 34, BMI 32 kg/m², South Asian ethnicity, nulliparity, a family history of diabetes, fasting glucose 4.9 mmol/L and mean arterial pressure 86 mmHg. The contribution table carries each term into the sum [@cpmtutorial2026; @cohortcheck2026].
+
+## Side-by-side command map
+
+Run these commands from the directory containing `_quarto.yml`. Stata uses the configured course Python environment for the shared validation calculations. R uses native code for the benchmarks, resampling and updating, with the shared comparison engine in A8 and B4 [@courseimplementation; @statapython].
+
+| Task | Stata | R | Python |
+|---|---|---|---|
+| Run the example for GDM (common) | `do scripts/a12-presenting-model.do gdm` | `Rscript scripts/a12-presenting-model.R gdm` | `python scripts/a12-presenting-model.py --outcome gdm` |
+
+: Entry points for the same example [@statapython; @rmanual; @pythondocs]
+
+## Code
+
+:::: {.panel-tabset group="language"}
+
+### Stata
+
+```stata
+* Presenting the model
+* Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+* Run from the Quarto project folder. Stata 18/19 with course Python.
+* Timing: seconds for tables, several minutes for resampling or tuning.
+args outcome reps
+do "scripts/cpm-course.do" "a12" "`outcome'" "`reps'"
+```
+
+### R
+
+```r
+# Presenting the model
+# Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+# R 4.5.0 for the core worked examples. Run from the Quarto project folder.
+# Timing: seconds for tables, several minutes for resampling or tuning.
+source("scripts/cpm-course.R")
+arguments <- commandArgs(trailingOnly = TRUE)
+outcome <- if (length(arguments) >= 1L) arguments[1] else NULL
+repetitions <- if (length(arguments) >= 2L) as.integer(arguments[2]) else 500L
+course_run("a12", outcome = outcome, reps = repetitions)
+```
+
+### Python
+
+```python
+"""Presenting the model.
+
+Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+Python 3.12.16. Timing: seconds for tables, minutes for resampling or tuning.
+Run from the Quarto project folder.
+"""
+from cpm_examples import main
+
+if __name__ == "__main__":
+    main("a12")
+```
+
+::::
+
+### Downloads
+
+- [Stata do-file](../scripts/a12-presenting-model.do)
+- [R script](../scripts/a12-presenting-model.R)
+- [Python script](../scripts/a12-presenting-model.py)
+- [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+
+## What you should see
+
+:::: {.panel-tabset group="outcome"}
+
+### GDM (common)
+
+| Linear predictor | Prediction | Refit 2.5th percentile | Refit 97.5th percentile |
+| ---: | ---: | ---: | ---: |
+| 0.374 | 0.592 | 0.545 | 0.645 |
+
+: GDM (common) worked results [@courseimplementation]
+
+[Download the full table](../outputs/gdm-worked-example.csv). [Each term’s contribution](../outputs/gdm-worked-equation.csv). [Coefficients](../outputs/gdm-coefficients.csv). [Portable model with all coefficients and preprocessing](../outputs/gdm-model.json).
+
+
+### Pre-eclampsia (rare)
+
+| Linear predictor | Prediction | Refit 2.5th percentile | Refit 97.5th percentile |
+| ---: | ---: | ---: | ---: |
+| -2.683 | 0.064 | 0.053 | 0.076 |
+
+: Pre-eclampsia (rare) worked results [@courseimplementation]
+
+[Download the full table](../outputs/preeclampsia-worked-example.csv). [Each term’s contribution](../outputs/preeclampsia-worked-equation.csv). [Coefficients](../outputs/preeclampsia-coefficients.csv). [Portable model with all coefficients and preprocessing](../outputs/preeclampsia-model.json).
+
+
+::::
+
+## Scenario switches
+
+Change a single booking measurement in the worked profile and recompute its contribution. [@courseimplementation]
+
+Use `preeclampsia` as the outcome argument in the Stata and R command map, or `--outcome preeclampsia` in `scripts/a12-presenting-model.py` [@courseimplementation].
+
+## Troubleshooting
+
+- If the analysis CSV cannot be found, reopen your terminal or statistical editor in the Quarto project directory [@cpmtutorial2026].
+- Check the software versions and package installation in [Set-up](../setup.qmd). For Stata’s bridge, use `python query` to confirm the course environment [@statapython; @cpmtutorial2026].
+- If a fit reports separation or imputation failure, check the training sample, predictor coding and event counts before comparing results [@puhr2017; @vanbuuren2018].
+
+## Write it up
+
+**Fact sheet.** This simulation estimates risk from information available at booking before 16 weeks. The outcome is later OGTT-defined GDM or pregnancy-level pre-eclampsia. Show the appropriate temporal evaluation from A13 and direct readers to the complete equation. Clinical implementation would require relevant external validation and evaluation of impact [@cohortreadme2026; @riley2024part2; @kappen2018].
+
+::: {.callout-note collapse="true"}
+## TRIPOD+AI and PROBAST+AI
+
+Record the decisions and results from this step in the [reporting and appraisal worksheets](a14-reporting.qmd#reporting-worksheets). Use the applicable items for development and evaluation [@collins2024; @moons2025].
+:::
+
+## Further reading
+
+- [@bonnett2019]
+- [@riley2025bmj]
+- [@collins2024]
+
+## Check your understanding
+
+1. Which term represents the baseline after transformation?
+2. What would you compare before replacing the equation with a points score?
+
+Continue with [A13. External validation and updating](a13-external-validation.qmd).
+
+## References
+
+::: {#refs}
+:::

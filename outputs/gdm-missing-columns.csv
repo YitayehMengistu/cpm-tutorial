@@ -1,0 +1,14 @@
+predictor,count_missing,percent_missing
+age,0,0.0
+bmi,324,3.2399999999999998
+fpg_booking,868,8.68
+parity_1,0,0.0
+parity_2,0,0.0
+eth_sa,0,0.0
+eth_ea,0,0.0
+eth_pacific,0,0.0
+prior_gdm,0,0.0
+family_hx_dm,0,0.0
+pcos_pmos,0,0.0
+hba1c_booking,2646,26.46
+plgf_mom,5277,52.769999999999996

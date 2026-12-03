@@ -1,0 +1,4 @@
+assumed_auc,prevalence,parameters,cox_snell_r2,minimum_n,expected_events_rounded_up,events_per_parameter,driving_criterion
+0.75,0.166,20,0.1107,1524,253,12.65,Criteria 1
+0.8,0.166,20,0.1613,1013,169,8.41,Criteria 1
+0.8500000000000001,0.166,20,0.2233,702,117,5.83,Criteria 1

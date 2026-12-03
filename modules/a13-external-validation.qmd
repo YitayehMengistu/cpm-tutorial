@@ -1,0 +1,175 @@
+---
+title: "A13. External validation and updating"
+description: "Apply a locked model to later data and evaluate any update on data kept apart from that update"
+date-modified: last-modified
+engine: markdown
+---
+
+::: {.callout-note}
+## In one sentence
+
+Apply a locked model to later data and evaluate any update on data kept apart from that update [@riley2024part2; @binuya2022].
+:::
+
+## Why it matters
+
+External validation targets the intended population, setting and outcome. Temporal, geographic and domain validation ask different transportability questions. The later synthetic cohort illustrates temporal validation; a held-out hospital from the same simulation illustrates internal–external evaluation [@sperrin2022; @steyerberg2016; @cohortreadme2026].
+
+## Decisions you must make
+
+- Plan sample size for precision in O/E, calibration slope, AUROC and net benefit using anticipated prevalence, predictor-score distribution and performance. Use the full Riley calculation with pmvalsampsize. The Python example isolates precision for log(O/E) under a binomial approximation [@riley2024part3; @riley2021external; @pmvalsampsizer; @statapmvalsampsize].
+- Fit on 2018–2022. Lock the imputer, basis, coefficients and outcome definition. Apply them to 2023–2024 before estimating an update [@riley2024part2; @hoogland2020; @cohortreadme2026].
+- Fit a mean-risk or intercept update on 2023 and evaluate it on 2024. Compare it with logistic intercept-and-slope recalibration. A more substantive revision or extension calls for new model development and evaluation [@su2018; @binuya2022].
+
+::: {.callout-tip}
+## Do
+
+Evaluate the model under its original outcome definition. Then assess the alternative ADIPS 2025 GDM definition with the new outcome clearly labelled [@cohortreadme2026; @sweeting2025; @riley2024part2].
+:::
+
+::: {.callout-warning}
+## Avoid
+
+Keep 2024 for assessment of the locked and updated models. Define the update hierarchy before looking at the final evaluation [@su2018; @binuya2022].
+:::
+
+## Side-by-side command map
+
+Run these commands from the directory containing `_quarto.yml`. Stata uses the configured course Python environment for the shared validation calculations. R uses native code for the benchmarks, resampling and updating, with the shared comparison engine in A8 and B4 [@courseimplementation; @statapython].
+
+| Task | Stata | R | Python |
+|---|---|---|---|
+| Run the example for GDM (common) | `do scripts/a13-external-validation.do gdm` | `Rscript scripts/a13-external-validation.R gdm` | `python scripts/a13-external-validation.py --outcome gdm` |
+
+: Entry points for the same example [@pmvalsampsizer; @statapmvalsampsize]
+
+## Code
+
+:::: {.panel-tabset group="language"}
+
+### Stata
+
+```stata
+* External validation and updating
+* Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+* Run from the Quarto project folder. Stata 18/19 with course Python.
+* Timing: seconds for tables, several minutes for resampling or tuning.
+args outcome reps
+do "scripts/cpm-course.do" "a13" "`outcome'" "`reps'"
+```
+
+### R
+
+```r
+# External validation and updating
+# Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+# R 4.5.0 for the core worked examples. Run from the Quarto project folder.
+# Timing: seconds for tables, several minutes for resampling or tuning.
+source("scripts/cpm-course.R")
+arguments <- commandArgs(trailingOnly = TRUE)
+outcome <- if (length(arguments) >= 1L) arguments[1] else NULL
+repetitions <- if (length(arguments) >= 2L) as.integer(arguments[2]) else 500L
+course_run("a13", outcome = outcome, reps = repetitions)
+```
+
+### Python
+
+```python
+"""External validation and updating.
+
+Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+Python 3.12.16. Timing: seconds for tables, minutes for resampling or tuning.
+Run from the Quarto project folder.
+"""
+from cpm_examples import main
+
+if __name__ == "__main__":
+    main("a13")
+```
+
+::::
+
+### Downloads
+
+- [Stata do-file](../scripts/a13-external-validation.do)
+- [R script](../scripts/a13-external-validation.R)
+- [Python script](../scripts/a13-external-validation.py)
+- [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+
+## What you should see
+
+:::: {.panel-tabset group="outcome"}
+
+### GDM (common)
+
+| Validation | Records | Events | AUROC | O/E | Slope |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| locked model on 2023–2024 | 2,892 | 540 | 0.856 | 1.201 | 1.045 |
+| GDM · locked on 2024 | 1,446 | 274 | 0.853 | 1.18 | 1.029 |
+| GDM · intercept updated on 2023 | 1,446 | 274 | 0.853 | 0.971 | 1.029 |
+| GDM · intercept and slope updated on 2023 | 1,446 | 274 | 0.853 | 0.968 | 0.968 |
+| ADIPS 2025 · locked on 2024 | 1,446 | 146 | 0.869 | 0.629 | 1.022 |
+| ADIPS 2025 · intercept updated on 2023 | 1,446 | 146 | 0.869 | 0.998 | 1.022 |
+| ADIPS 2025 · intercept and slope updated on 2023 | 1,446 | 146 | 0.869 | 1 | 1.073 |
+
+: GDM (common) worked results [@courseimplementation]
+
+[Download the full table](../outputs/gdm-external-update.csv). [Validation precision](../outputs/gdm-validation-precision.csv). [Leave-one-site-out validation](../outputs/gdm-leave-site-out.csv).
+
+
+### Pre-eclampsia (rare)
+
+| Validation | Records | Events | AUROC | O/E | Slope |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| locked model on 2023–2024 | 2,892 | 87 | 0.747 | 1.07 | 0.873 |
+| Pre-eclampsia · locked on 2024 | 1,446 | 42 | 0.757 | 1.018 | 0.875 |
+| Pre-eclampsia · intercept updated on 2023 | 1,446 | 42 | 0.757 | 0.91 | 0.875 |
+| Pre-eclampsia · intercept and slope updated on 2023 | 1,446 | 42 | 0.757 | 0.911 | 1.003 |
+
+: Pre-eclampsia (rare) worked results [@courseimplementation]
+
+[Download the full table](../outputs/preeclampsia-external-update.csv). [Validation precision](../outputs/preeclampsia-validation-precision.csv). [Leave-one-site-out validation](../outputs/preeclampsia-leave-site-out.csv).
+
+
+::::
+
+## Scenario switches
+
+Compare the original and alternative GDM labels with the same locked predictions before updating. [@courseimplementation]
+
+Use `preeclampsia` as the outcome argument in the Stata and R command map, or `--outcome preeclampsia` in `scripts/a13-external-validation.py` [@courseimplementation].
+
+## Troubleshooting
+
+- If the analysis CSV cannot be found, reopen your terminal or statistical editor in the Quarto project directory [@cpmtutorial2026].
+- Check the software versions and package installation in [Set-up](../setup.qmd). For Stata’s bridge, use `python query` to confirm the course environment [@statapython; @cpmtutorial2026].
+- If a fit reports separation or imputation failure, check the training sample, predictor coding and event counts before comparing results [@puhr2017; @vanbuuren2018].
+
+## Write it up
+
+**Results.** Report the dates, records and events in development, evaluation and update samples. Show performance before recalibration on the intended outcome, then report any gain or deterioration on the independent evaluation [@riley2024part2; @collins2024].
+
+::: {.callout-note collapse="true"}
+## TRIPOD+AI and PROBAST+AI
+
+Record the decisions and results from this step in the [reporting and appraisal worksheets](a14-reporting.qmd#reporting-worksheets). Use the applicable items for development and evaluation [@collins2024; @moons2025].
+:::
+
+## Further reading
+
+- [@riley2024part2]
+- [@riley2024part3]
+- [@sperrin2022]
+- [@su2018]
+
+## Check your understanding
+
+1. What does an intercept-only update correct?
+2. Which data did the final update evaluation keep apart from fitting?
+
+Continue with [A14. Reporting and appraisal](a14-reporting.qmd).
+
+## References
+
+::: {#refs}
+:::

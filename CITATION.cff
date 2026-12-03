@@ -4,6 +4,6 @@ title: "Clinical Prediction Models"
 type: software
 authors:
   - name: "Clinical Prediction Models tutorial contributors"
-version: "0.2.0"
+version: "1.0.0"
 repository-code: "https://github.com/YitayehMengistu/cpm-tutorial"
 url: "https://yitayehmengistu.github.io/cpm-tutorial/"

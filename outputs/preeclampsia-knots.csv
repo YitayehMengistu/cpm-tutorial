@@ -1,0 +1,3 @@
+predictor,knot1,knot2,knot3,number_of_terms
+age,25.0,31.0,37.100000000000364,2
+bmi,19.2,25.3,33.3,2

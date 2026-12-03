@@ -1,0 +1,182 @@
+---
+title: "A04. Data preparation and exploration"
+description: "Check one record per pregnancy, produce a participant flow and describe who is in the cohort"
+date-modified: last-modified
+engine: markdown
+---
+
+::: {.callout-note}
+## In one sentence
+
+Check one record per pregnancy, produce a participant flow and describe who is in the cohort [@efthimiou2024; @collins2024].
+:::
+
+## Why it matters
+
+An incorrect unit or a predictor measured after booking can change both the fitted equation and the estimate of performance. Record units, the collection visit and reasons for exclusions before reviewing associations [@efthimiou2024; @moons2025].
+
+## Decisions you must make
+
+- Confirm identifiers and complete outcomes. Keep the data dictionary and classify each variable as a predictor, outcome, identifier or grouping variable [@cohortreadme2026; @collins2024].
+- Derive mean arterial pressure as diastolic pressure plus one-third of the difference between systolic and diastolic pressure. Record unit corrections after checking source records [@cohortreadme2026; @moons2025].
+- Summarise continuous values and missingness, then describe distributions, correlations and event counts by site and year. Use sample and event counts together when assessing sparse categories [@efthimiou2024; @debray2023].
+
+::: {.callout-tip}
+## Do
+
+Write down the limits you will use to flag implausible values. Preserve the original CSV and keep an analysis record of every correction [@collins2024; @moons2025].
+:::
+
+::: {.callout-warning}
+## Avoid
+
+Use Table 1 by outcome for description. Preserve ethnicity categories for subgroup evaluation even when an estimation strategy pools levels on clinical grounds [@heinze2018; @collins2024].
+:::
+
+## Side-by-side command map
+
+Run these commands from the directory containing `_quarto.yml`. Stata uses the configured course Python environment for the shared validation calculations. R uses native code for the benchmarks, resampling and updating, with the shared comparison engine in A8 and B4 [@courseimplementation; @statapython].
+
+| Task | Stata | R | Python |
+|---|---|---|---|
+| Run the example for GDM (common) | `do scripts/a04-data-exploration.do gdm` | `Rscript scripts/a04-data-exploration.R gdm` | `python scripts/a04-data-exploration.py --outcome gdm` |
+
+: Entry points for the same example [@statapython; @rmanual; @pythondocs]
+
+## Code
+
+:::: {.panel-tabset group="language"}
+
+### Stata
+
+```stata
+* Data preparation and exploration
+* Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+* Run from the Quarto project folder. Stata 18/19 with course Python.
+* Timing: seconds for tables, several minutes for resampling or tuning.
+args outcome reps
+do "scripts/cpm-course.do" "a04" "`outcome'" "`reps'"
+```
+
+### R
+
+```r
+# Data preparation and exploration
+# Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+# R 4.5.0 for the core worked examples. Run from the Quarto project folder.
+# Timing: seconds for tables, several minutes for resampling or tuning.
+source("scripts/cpm-course.R")
+arguments <- commandArgs(trailingOnly = TRUE)
+outcome <- if (length(arguments) >= 1L) arguments[1] else NULL
+repetitions <- if (length(arguments) >= 2L) as.integer(arguments[2]) else 500L
+course_run("a04", outcome = outcome, reps = repetitions)
+```
+
+### Python
+
+```python
+"""Data preparation and exploration.
+
+Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+Python 3.12.16. Timing: seconds for tables, minutes for resampling or tuning.
+Run from the Quarto project folder.
+"""
+from cpm_examples import main
+
+if __name__ == "__main__":
+    main("a04")
+```
+
+::::
+
+### Downloads
+
+- [Stata do-file](../scripts/a04-data-exploration.do)
+- [R script](../scripts/a04-data-exploration.R)
+- [Python script](../scripts/a04-data-exploration.py)
+- [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+
+## What you should see
+
+:::: {.panel-tabset group="outcome"}
+
+### GDM (common)
+
+| Year | Records | Events | Event fraction |
+| ---: | ---: | ---: | ---: |
+| 2,018 | 1,383 | 203 | 0.147 |
+| 2,019 | 1,431 | 196 | 0.137 |
+| 2,020 | 1,429 | 212 | 0.148 |
+| 2,021 | 1,463 | 253 | 0.173 |
+| 2,022 | 1,402 | 254 | 0.181 |
+| 2,023 | 1,446 | 266 | 0.184 |
+| 2,024 | 1,446 | 274 | 0.189 |
+
+: GDM (common) worked results [@courseimplementation]
+
+[Download the full table](../outputs/gdm-by-booking_year.csv). [Participant flow](../outputs/gdm-flow.csv). [Table1](../outputs/gdm-table1.csv). [By site](../outputs/gdm-by-site.csv). [Correlations](../outputs/gdm-correlations.csv).
+
+![Distribution of observed booking BMI in the simulated cohort](../outputs/booking-bmi.svg){fig-alt='Distribution of observed booking BMI in the simulated cohort'}
+
+
+### Pre-eclampsia (rare)
+
+| Year | Records | Events | Event fraction |
+| ---: | ---: | ---: | ---: |
+| 2,018 | 1,383 | 49 | 0.035 |
+| 2,019 | 1,431 | 49 | 0.034 |
+| 2,020 | 1,429 | 32 | 0.022 |
+| 2,021 | 1,463 | 28 | 0.019 |
+| 2,022 | 1,402 | 40 | 0.029 |
+| 2,023 | 1,446 | 45 | 0.031 |
+| 2,024 | 1,446 | 42 | 0.029 |
+
+: Pre-eclampsia (rare) worked results [@courseimplementation]
+
+[Download the full table](../outputs/preeclampsia-by-booking_year.csv). [Participant flow](../outputs/preeclampsia-flow.csv). [Table1](../outputs/preeclampsia-table1.csv). [By site](../outputs/preeclampsia-by-site.csv). [Correlations](../outputs/preeclampsia-correlations.csv).
+
+![Distribution of observed booking BMI in the simulated cohort](../outputs/booking-bmi.svg){fig-alt='Distribution of observed booking BMI in the simulated cohort'}
+
+
+::::
+
+## Scenario switches
+
+Compare event and record counts by year and hospital before considering model updates. [@courseimplementation]
+
+Use `preeclampsia` as the outcome argument in the Stata and R command map, or `--outcome preeclampsia` in `scripts/a04-data-exploration.py` [@courseimplementation].
+
+## Troubleshooting
+
+- If the analysis CSV cannot be found, reopen your terminal or statistical editor in the Quarto project directory [@cpmtutorial2026].
+- Check the software versions and package installation in [Set-up](../setup.qmd). For Stata’s bridge, use `python query` to confirm the course environment [@statapython; @cpmtutorial2026].
+- If a fit reports separation or imputation failure, check the training sample, predictor coding and event counts before comparing results [@puhr2017; @vanbuuren2018].
+
+## Write it up
+
+**Results.** Report the number of supplied, eligible and analysed records with reasons for exclusions. Describe how case mix, event frequency and missingness vary across sites before interpreting comparisons [@collins2024; @debray2023].
+
+::: {.callout-note collapse="true"}
+## TRIPOD+AI and PROBAST+AI
+
+Record the decisions and results from this step in the [reporting and appraisal worksheets](a14-reporting.qmd#reporting-worksheets). Use the applicable items for development and evaluation [@collins2024; @moons2025].
+:::
+
+## Further reading
+
+- [@cohortreadme2026]
+- [@efthimiou2024]
+- [@collins2024]
+- [@debray2023]
+
+## Check your understanding
+
+1. How would you investigate a duplicated identifier?
+2. Why report a correlation matrix before choosing an estimation approach?
+
+Continue with [A05. Missing data](a05-missing-data.qmd).
+
+## References
+
+::: {#refs}
+:::

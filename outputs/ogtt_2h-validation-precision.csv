@@ -1,0 +1,4 @@
+anticipated_residual_sd,anticipated_score_sd,anticipated_r2,n_mean_half_width_0_10,n_slope_half_width_0_10,n_r2_half_width_0_05,n_sd_multiplicative_error_1_10,largest_approximate_n
+1.2,0.85,0.3,554,768,912,235,912
+1.45,0.85,0.3,808,1120,912,235,1120
+1.7,0.85,0.3,1111,1539,912,235,1539

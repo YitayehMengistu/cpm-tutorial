@@ -1,0 +1,150 @@
+---
+title: "B07. External validation and updating for continuous outcomes"
+description: "Assess a locked glucose model in later data and evaluate any mean, slope or variance update separately"
+date-modified: last-modified
+engine: markdown
+---
+
+::: {.callout-note}
+## In one sentence
+
+Assess a locked glucose model in later data and evaluate any mean, slope or variance update separately [@archer2021; @riley2024part2].
+:::
+
+## Why it matters
+
+A change in population or care may affect the level, spread or uncertainty of predictions. An intercept update shifts the mean, a slope update changes its spread and a residual-variance update changes the width of the predictive distribution [@archer2021; @su2018].
+
+## Decisions you must make
+
+- Plan precision for R², the mean error, calibration slope and residual variation using Archer’s criteria. The Python worksheet combines transparent approximations for those four criteria under stated normality and score-spread assumptions. The verified CRAN pmvalsampsize 0.1.0 interface exposes the binary calculation [@archer2021; @riley2024part3; @pmvalsampsizer].
+- Apply the 2018–2022 equation and its preprocessing to 2023–2024. Preserve units, knots, transformations and any smearing formula [@riley2024part2; @hoogland2020; @duan1983].
+- Estimate intercept and slope updates on 2023. Re-estimate residual SD from that fit if updating the predictive distribution. Check performance and coverage on 2024 [@archer2021; @su2018].
+
+::: {.callout-tip}
+## Do
+
+Report original and updated model versions with their distinct evaluation samples. Treat revision and extension as renewed development [@binuya2022; @collins2024].
+:::
+
+::: {.callout-warning}
+## Avoid
+
+Choose the update strategy before inspecting the final held-out year. Preserve independent assessment of the new prediction intervals [@riley2024part2; @archer2021].
+:::
+
+## Side-by-side command map
+
+Run these commands from the directory containing `_quarto.yml`. Stata uses the configured course Python environment for the shared validation calculations. R uses native code for the benchmarks, resampling and updating, with the shared comparison engine in A8 and B4 [@courseimplementation; @statapython].
+
+| Task | Stata | R | Python |
+|---|---|---|---|
+| Run the example for 2-hour glucose | `do scripts/b07-continuous-external-validation.do ogtt_2h` | `Rscript scripts/b07-continuous-external-validation.R ogtt_2h` | `python scripts/b07-continuous-external-validation.py --outcome ogtt_2h` |
+
+: Entry points for the same example [@pmvalsampsizer; @statapmvalsampsize]
+
+## Code
+
+:::: {.panel-tabset group="language"}
+
+### Stata
+
+```stata
+* External validation and updating for continuous outcomes
+* Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+* Run from the Quarto project folder. Stata 18/19 with course Python.
+* Timing: seconds for tables, several minutes for resampling or tuning.
+args outcome reps
+do "scripts/cpm-course.do" "b07" "`outcome'" "`reps'"
+```
+
+### R
+
+```r
+# External validation and updating for continuous outcomes
+# Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+# R 4.5.0 for the core worked examples. Run from the Quarto project folder.
+# Timing: seconds for tables, several minutes for resampling or tuning.
+source("scripts/cpm-course.R")
+arguments <- commandArgs(trailingOnly = TRUE)
+outcome <- if (length(arguments) >= 1L) arguments[1] else NULL
+repetitions <- if (length(arguments) >= 2L) as.integer(arguments[2]) else 500L
+course_run("b07", outcome = outcome, reps = repetitions)
+```
+
+### Python
+
+```python
+"""External validation and updating for continuous outcomes.
+
+Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+Python 3.12.16. Timing: seconds for tables, minutes for resampling or tuning.
+Run from the Quarto project folder.
+"""
+from cpm_examples import main
+
+if __name__ == "__main__":
+    main("b07")
+```
+
+::::
+
+### Downloads
+
+- [Stata do-file](../scripts/b07-continuous-external-validation.do)
+- [R script](../scripts/b07-continuous-external-validation.R)
+- [Python script](../scripts/b07-continuous-external-validation.py)
+- [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+
+## What you should see
+
+| Validation | Records | Slope | Mean error | RMSE |
+| --- | ---: | ---: | ---: | ---: |
+| locked model on 2023–2024 | 2,892 | 1.015 | 0.161 | 1.209 |
+| Glucose · locked on 2024 | 1,446 | 0.973 | 0.153 | 1.202 |
+| Glucose · intercept updated on 2023 | 1,446 | 0.973 | -0.016 | 1.193 |
+| Glucose · intercept and slope updated on 2023 | 1,446 | 0.919 | -0.019 | 1.194 |
+
+: 2-hour glucose worked results [@courseimplementation]
+
+[Download the full table](../outputs/ogtt_2h-external-update.csv). [Validation precision](../outputs/ogtt_2h-validation-precision.csv). [Leave-one-site-out validation](../outputs/ogtt_2h-leave-site-out.csv). [Updated residual sd](../outputs/ogtt_2h-updated-residual-sd.csv).
+
+
+## Scenario switches
+
+Compare the 2024 mean error before and after an update fitted only on 2023. [@courseimplementation]
+
+## Troubleshooting
+
+- If the analysis CSV cannot be found, reopen your terminal or statistical editor in the Quarto project directory [@cpmtutorial2026].
+- Check the software versions and package installation in [Set-up](../setup.qmd). For Stata’s bridge, use `python query` to confirm the course environment [@statapython; @cpmtutorial2026].
+- If a fit reports separation or imputation failure, check the training sample, predictor coding and event counts before comparing results [@puhr2017; @vanbuuren2018].
+
+## Write it up
+
+**Results.** Report observed and predicted mean glucose, slope, error, coverage and uncertainty by period and before and after updating [@archer2021; @collins2024].
+
+::: {.callout-note collapse="true"}
+## TRIPOD+AI and PROBAST+AI
+
+Record the decisions and results from this step in the [reporting and appraisal worksheets](a14-reporting.qmd#reporting-worksheets). Use the applicable items for development and evaluation [@collins2024; @moons2025].
+:::
+
+## Further reading
+
+- [@archer2021]
+- [@riley2024part2]
+- [@riley2024part3]
+- [@su2018]
+
+## Check your understanding
+
+1. Which parameter changes the width of prediction intervals?
+2. Why hold out 2024 when evaluating a 2023 update?
+
+Continue with [B08. Reporting and appraisal for continuous outcomes](b08-continuous-reporting.qmd).
+
+## References
+
+::: {#refs}
+:::

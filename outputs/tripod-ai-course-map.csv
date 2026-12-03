@@ -1,0 +1,28 @@
+item,topic,module,worked-report entry
+1,Title,A1; B1,"Name the outcome, population and prediction task and identify development or evaluation."
+2,Abstract,A14; B8,Give a structured summary with key methods and later-sample performance with uncertainty.
+3,Clinical rationale and target use,A1,"Describe booking context, decisions, intended users and relevant inequalities."
+4,Objectives,A1; A2,"State whether the work develops, validates or updates a model."
+5,Data origin and dates,A0; A13,"Describe synthetic generation, booking years 2018–2024 and development and evaluation periods."
+6,Participants and settings,A1; A4,"Record eligibility before 16 weeks, singleton pregnancies and five simulated hospitals."
+7,Data preparation,A4; A6,"Report provenance, data checks, unit harmonisation, categorical coding and scaling."
+8,Outcome and horizon,A1; B1,"Define the later GDM, pregnancy-level pre-eclampsia or 2-hour glucose outcome."
+9,Predictors,A1; A6,"Provide candidate rationale, measurement timing, definitions and units."
+10,Study size,A3; A13; B1; B7,Report development assumptions and precision planning for the intended external evaluation.
+11,Missing inputs,A5,"Describe missingness, deployment imputation and the separate PMM sensitivity analysis."
+12,Analysis,A7–A13; B3–B7,"Document model, folds, tuning, leakage checks, metrics and uncertainty."
+13,Outcome imbalance,A8,Explain that the workflow preserves the original event frequencies.
+14,Fairness,A1; A10,Prespecify subgroup analyses and discuss the limitations of small groups.
+15,Model output,A1; A12; B6,Specify a probability or mean in mmol/L and justify decision thresholds.
+16,Development and evaluation comparison,A13; B7,"Record chronological separation, care setting and any change of outcome definition."
+17,Ethics,A2; A14,Describe the source as fully simulated and report approval or exemption for a real study.
+18,Open science,A2; A14,"Identify funding, interests, protocol, registration, data availability and shared analytical code."
+19,Patient and public input,A2; A15,Describe involvement or its absence in a real study and its role in clinical decision design.
+20,Participant flow and characteristics,A4; A13,"Give record counts, event counts, descriptive results and case mix by period or site."
+21,Numbers in analyses,A7–A13,"Report records and events used in fitting, tuning and assessment."
+22,Full model,A7; A12; B3,"Provide the intercept, terms, reference levels, basis, imputer and worked calculation."
+23,Performance and heterogeneity,A9–A11; B5–B6,"Report intervals, calibration, discrimination, subgroup results and variation by hospital."
+24,Updating,A13; B7,"Report 2023 updates, the updated equation changes and evaluation on 2024 records."
+25,Interpretation,A10; A14,"Discuss performance, subgroup uncertainty, comparisons and consequences of decisions."
+26,Limitations,A14; B8,"Explain the simulation, rare outcomes, limited subgroup precision and clinical applicability."
+27,Usability and next study,A12; A15,"Explain data availability, needed workflow and plans for validation or impact evaluation."

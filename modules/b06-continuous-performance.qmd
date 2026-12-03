@@ -1,0 +1,156 @@
+---
+title: "B06. Continuous performance and decision curves"
+description: "Evaluate the mean prediction, individual prediction intervals and threshold-based decisions"
+date-modified: last-modified
+engine: markdown
+---
+
+::: {.callout-note}
+## In one sentence
+
+Evaluate the mean prediction, individual prediction intervals and threshold-based decisions [@vancalster2025; @riley2025bmj].
+:::
+
+## Why it matters
+
+A small mean error can coexist with wide individual uncertainty. Report the slope, mean calibration, residual error and interval coverage together [@vancalster2025; @riley2025bmj].
+
+## Decisions you must make
+
+- Report R², RMSE, MAE, the mean observed-minus-predicted difference and the calibration slope. Plot a smooth observed-versus-predicted curve with intervals, and stratify by site and prespecified groups [@vancalster2025; @collins2024].
+- Check 95% prediction-interval coverage and width on later data. The example uses a Student t predictive distribution with residual and parameter variance [@harrell2015; @riley2025bmj].
+- For a glucose cut-off such as 8.5 or 9.0 mmol/L, estimate the probability of exceeding it from the predictive distribution. Compare rules using a decision curve based on that probability and the observed exceedance [@metzger2010; @sweeting2025; @vickers2019].
+
+::: {.callout-tip}
+## Do
+
+Compare instability of point predictions as in A11. Check coverage and the calibration of exceedance probabilities in the target population before interpreting decision curves [@rileycollins2023; @vancalster2025].
+:::
+
+::: {.callout-warning}
+## Avoid
+
+Use the glucose limits here as examples of 2-hour exceedance. The GDM diagnosis also considers the fasting and 1-hour OGTT measures [@metzger2010; @sweeting2025].
+:::
+
+## Side-by-side command map
+
+Run these commands from the directory containing `_quarto.yml`. Stata uses the configured course Python environment for the shared validation calculations. R uses native code for the benchmarks, resampling and updating, with the shared comparison engine in A8 and B4 [@courseimplementation; @statapython].
+
+| Task | Stata | R | Python |
+|---|---|---|---|
+| Run the example for 2-hour glucose | `do scripts/b06-continuous-performance.do ogtt_2h` | `Rscript scripts/b06-continuous-performance.R ogtt_2h` | `python scripts/b06-continuous-performance.py --outcome ogtt_2h` |
+
+: Entry points for the same example [@statapython; @rmanual; @pythondocs]
+
+## Code
+
+:::: {.panel-tabset group="language"}
+
+### Stata
+
+```stata
+* Continuous performance and decision curves
+* Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+* Run from the Quarto project folder. Stata 18/19 with course Python.
+* Timing: seconds for tables, several minutes for resampling or tuning.
+args outcome reps
+do "scripts/cpm-course.do" "b06" "`outcome'" "`reps'"
+```
+
+### R
+
+```r
+# Continuous performance and decision curves
+# Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+# R 4.5.0 for the core worked examples. Run from the Quarto project folder.
+# Timing: seconds for tables, several minutes for resampling or tuning.
+source("scripts/cpm-course.R")
+arguments <- commandArgs(trailingOnly = TRUE)
+outcome <- if (length(arguments) >= 1L) arguments[1] else NULL
+repetitions <- if (length(arguments) >= 2L) as.integer(arguments[2]) else 500L
+course_run("b06", outcome = outcome, reps = repetitions)
+```
+
+### Python
+
+```python
+"""Continuous performance and decision curves.
+
+Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+Python 3.12.16. Timing: seconds for tables, minutes for resampling or tuning.
+Run from the Quarto project folder.
+"""
+from cpm_examples import main
+
+if __name__ == "__main__":
+    main("b06")
+```
+
+::::
+
+### Downloads
+
+- [Stata do-file](../scripts/b06-continuous-performance.do)
+- [R script](../scripts/b06-continuous-performance.R)
+- [Python script](../scripts/b06-continuous-performance.py)
+- [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+
+## What you should see
+
+| Metric | Estimate | 95% lower | 95% upper |
+| --- | ---: | ---: | ---: |
+| R² | 0.29 | 0.257 | 0.315 |
+| Mean error | 0.161 | 0.116 | 0.206 |
+| Slope | 1.015 | 0.957 | 1.068 |
+| RMSE | 1.209 | 1.18 | 1.238 |
+| MAE | 0.975 | 0.951 | 1 |
+| Integrated calibration index | 0.161 | 0.116 | 0.206 |
+
+: 2-hour glucose worked results [@courseimplementation]
+
+[Download the full table](../outputs/ogtt_2h-temporal-metrics.csv). [Temporal subgroups](../outputs/ogtt_2h-temporal-subgroups.csv). [Temporal curves](../outputs/ogtt_2h-temporal-curves.csv). [Prediction-interval coverage](../outputs/ogtt_2h-temporal-coverage.csv). [Decision analysis for 8.5 mmol/L](../outputs/ogtt_2h-temporal-decision-85.csv). [Decision analysis for 9.0 mmol/L](../outputs/ogtt_2h-temporal-decision-90.csv).
+
+![Calibration curve on later pregnancies with a diagonal reference line and pointwise bootstrap bands](../outputs/ogtt_2h-temporal-calibration.svg){fig-alt='Calibration curve on later pregnancies with a diagonal reference line and pointwise bootstrap bands'}
+
+![Decision curve for the 8.5 mmol/L glucose cut-off](../outputs/ogtt_2h-temporal-decision-85.svg)
+
+
+## Scenario switches
+
+Compare 8.5 mmol/L and 9.0 mmol/L exceedance, with the threshold probability on the decision-curve axis. [@courseimplementation]
+
+## Troubleshooting
+
+- If the analysis CSV cannot be found, reopen your terminal or statistical editor in the Quarto project directory [@cpmtutorial2026].
+- Check the software versions and package installation in [Set-up](../setup.qmd). For Stata’s bridge, use `python query` to confirm the course environment [@statapython; @cpmtutorial2026].
+- If a fit reports separation or imputation failure, check the training sample, predictor coding and event counts before comparing results [@puhr2017; @vanbuuren2018].
+
+## Write it up
+
+**Results.** Give the residual error in mmol/L, prediction interval coverage, the threshold used to define exceedance, and the probability range for decision curves [@collins2024; @vancalster2025; @vickers2019].
+
+::: {.callout-note collapse="true"}
+## TRIPOD+AI and PROBAST+AI
+
+Record the decisions and results from this step in the [reporting and appraisal worksheets](a14-reporting.qmd#reporting-worksheets). Use the applicable items for development and evaluation [@collins2024; @moons2025].
+:::
+
+## Further reading
+
+- [@vancalster2025]
+- [@riley2025bmj]
+- [@vickers2019]
+- [@rileycollins2023]
+
+## Check your understanding
+
+1. How would you convert a predictive distribution to a probability of exceeding 9.0 mmol/L?
+2. What might 80% coverage for nominal 95% intervals indicate?
+
+Continue with [B07. External validation and updating for continuous outcomes](b07-continuous-external-validation.qmd).
+
+## References
+
+::: {#refs}
+:::

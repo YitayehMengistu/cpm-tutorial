@@ -1,0 +1,177 @@
+---
+title: "A05. Missing data"
+description: "Choose a missing-predictor policy that can be used at the point of prediction"
+date-modified: last-modified
+engine: markdown
+---
+
+::: {.callout-note}
+## In one sentence
+
+Choose a missing-predictor policy that can be used at the point of prediction [@sisk2023; @hoogland2020].
+:::
+
+## Why it matters
+
+A missing value is MCAR when no measured or unmeasured value drives its absence. It is MAR when, given the observed information, its absence no longer depends on the missing value. MNAR covers dependence that remains after conditioning. Here, blood pressure is removed randomly and availability of PlGF is structured by site and year. Fasting glucose and HbA1c are sampled using generated covariates, including BMI, which is itself sometimes missing [@vanbuuren2018; @cohortgenerator2026].
+
+## Decisions you must make
+
+- Describe who has each predictor and common combinations of missing predictors. Check whether the measure is available routinely at the intended visit [@sisk2023; @cohortreadme2026].
+- For scoring with predictors sometimes absent, fit the imputer on development data and carry that same fitted imputer into evaluation. The main example uses regression imputation from fully observed booking variables [@hoogland2020; @sisk2023].
+- For a setting with complete inputs at scoring, demonstrate multiple imputation during development. Predictive mean matching uses observed donor values that have similar predicted means. Use the outcome, other candidates and auxiliary information in that development-only imputation [@vanbuuren2018; @wahl2016].
+
+::: {.callout-tip}
+## Do
+
+Run predictive mean matching with five donors and compare observed with imputed distributions. Fit the model in every draw with the same spline basis and combine estimates with Rubin’s rules [@vanbuuren2018; @wahl2016].
+:::
+
+::: {.callout-warning}
+## Avoid
+
+In validation, use the missing-data method intended for deployment without access to new outcomes. Use complete cases as a sensitivity analysis, and document how restricting to them changes the sample [@hoogland2020; @sisk2023].
+:::
+
+## Pooling and resampling
+
+Pool the M coefficients by taking their mean. Add the average within-imputation variance to (1 + 1/M) times the between-imputation variance. The walkthrough uses normal-approximation intervals. Use small-sample degrees of freedom for an applied MI analysis when needed [@vanbuuren2018]. If the production procedure includes imputation, each bootstrap refit redoes that procedure using the resample [@wahl2016].
+
+## Side-by-side command map
+
+Run these commands from the directory containing `_quarto.yml`. Stata uses the configured course Python environment for the shared validation calculations. R uses native code for the benchmarks, resampling and updating, with the shared comparison engine in A8 and B4 [@courseimplementation; @statapython].
+
+| Task | Stata | R | Python |
+|---|---|---|---|
+| Run the example for GDM (common) | `do scripts/a05-missing-data.do gdm` | `Rscript scripts/a05-missing-data.R gdm` | `python scripts/a05-missing-data.py --outcome gdm` |
+
+: Entry points for the same example [@mice; @statsmodelsmice]
+
+## Code
+
+:::: {.panel-tabset group="language"}
+
+### Stata
+
+```stata
+* Missing data
+* Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+* Run from the Quarto project folder. Stata 18/19 with course Python.
+* Timing: seconds for tables, several minutes for resampling or tuning.
+args outcome reps
+do "scripts/cpm-course.do" "a05" "`outcome'" "`reps'"
+```
+
+### R
+
+```r
+# Missing data
+# Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+# R 4.5.0 for the core worked examples. Run from the Quarto project folder.
+# Timing: seconds for tables, several minutes for resampling or tuning.
+source("scripts/cpm-course.R")
+arguments <- commandArgs(trailingOnly = TRUE)
+outcome <- if (length(arguments) >= 1L) arguments[1] else NULL
+repetitions <- if (length(arguments) >= 2L) as.integer(arguments[2]) else 500L
+course_run("a05", outcome = outcome, reps = repetitions)
+```
+
+### Python
+
+```python
+"""Missing data.
+
+Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+Python 3.12.16. Timing: seconds for tables, minutes for resampling or tuning.
+Run from the Quarto project folder.
+"""
+from cpm_examples import main
+
+if __name__ == "__main__":
+    main("a05")
+```
+
+::::
+
+### Downloads
+
+- [Stata do-file](../scripts/a05-missing-data.do)
+- [R script](../scripts/a05-missing-data.R)
+- [Python script](../scripts/a05-missing-data.py)
+- [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+
+## What you should see
+
+:::: {.panel-tabset group="outcome"}
+
+### GDM (common)
+
+| Predictor | Missing records | Missing (%) |
+| --- | ---: | ---: |
+| `plgf_mom` | 5,277 | 52.77 |
+| `hba1c_booking` | 2,646 | 26.46 |
+| `fpg_booking` | 868 | 8.68 |
+| `bmi` | 324 | 3.24 |
+
+: GDM (common) worked results [@courseimplementation]
+
+[Download the full table](../outputs/gdm-missing-columns.csv). [Missing patterns](../outputs/gdm-missing-patterns.csv). [Imputation checks](../outputs/gdm-imputation-checks.csv). [MI-pooled coefficients](../outputs/gdm-pooled.csv). [Complete case](../outputs/gdm-complete-case.csv).
+
+
+### Pre-eclampsia (rare)
+
+| Predictor | Missing records | Missing (%) |
+| --- | ---: | ---: |
+| `plgf_mom` | 5,277 | 52.77 |
+| `hba1c_booking` | 2,646 | 26.46 |
+| `fpg_booking` | 868 | 8.68 |
+| `bmi` | 324 | 3.24 |
+| `map` | 206 | 2.06 |
+
+: Pre-eclampsia (rare) worked results [@courseimplementation]
+
+[Download the full table](../outputs/preeclampsia-missing-columns.csv). [Missing patterns](../outputs/preeclampsia-missing-patterns.csv). [Imputation checks](../outputs/preeclampsia-imputation-checks.csv). [MI-pooled coefficients](../outputs/preeclampsia-pooled.csv). [Complete case](../outputs/preeclampsia-complete-case.csv).
+
+
+::::
+
+## Scenario switches
+
+Compare the missingness of inputs in the default benchmark with the availability of HbA1c and PlGF. [@courseimplementation]
+
+Use `preeclampsia` as the outcome argument in the Stata and R command map, or `--outcome preeclampsia` in `scripts/a05-missing-data.py` [@courseimplementation].
+
+## Troubleshooting
+
+- If the analysis CSV cannot be found, reopen your terminal or statistical editor in the Quarto project directory [@cpmtutorial2026].
+- Check the software versions and package installation in [Set-up](../setup.qmd). For Stata’s bridge, use `python query` to confirm the course environment [@statapython; @cpmtutorial2026].
+- If a fit reports separation or imputation failure, check the training sample, predictor coding and event counts before comparing results [@puhr2017; @vanbuuren2018].
+
+## Write it up
+
+**Methods.** Specify the availability policy, imputation fits, donor pool, number of draws, checks and pooling. For the PMM sensitivity analysis, we used at least 20 draws and at least the rounded-up percentage of incomplete candidate rows [@cohortcheck2026; @vanbuuren2018].
+
+::: {.callout-note collapse="true"}
+## TRIPOD+AI and PROBAST+AI
+
+Record the decisions and results from this step in the [reporting and appraisal worksheets](a14-reporting.qmd#reporting-worksheets). Use the applicable items for development and evaluation [@collins2024; @moons2025].
+:::
+
+## Further reading
+
+- [@sisk2023]
+- [@hoogland2020]
+- [@wahl2016]
+- [@vanbuuren2018]
+
+## Check your understanding
+
+1. Which measurements are missing because the service never collected them?
+2. Why can an outcome be used for development imputation in one setting but not for scoring a new patient?
+
+Continue with [A06. Predictors and functional form](a06-predictors.qmd).
+
+## References
+
+::: {#refs}
+:::

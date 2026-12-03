@@ -119,6 +119,8 @@ Complete one copy for each decision. PICOTS is a way to record the population, i
 2. Which parts of PICOTS would change if the pre-eclampsia example predicted delivery with pre-eclampsia before 37 weeks?
 3. At a 10% threshold for earlier glucose testing, what harm–benefit trade-off does the 1-to-9 ratio represent?
 
+Continue with [A2. Existing models, protocol and registration](a02-existing-models.qmd).
+
 ## References
 
 ::: {#refs}

@@ -1,0 +1,151 @@
+---
+title: "B01. Continuous outcomes and sample size"
+description: "Frame the 2-hour glucose question on its measured scale and plan development sample size"
+date-modified: last-modified
+engine: markdown
+---
+
+::: {.callout-note}
+## In one sentence
+
+Frame the 2-hour glucose question on its measured scale and plan development sample size [@riley2019part1; @cohortreadme2026].
+:::
+
+## Why it matters
+
+An outcome on the original scale retains differences between values on either side of any clinical threshold. A model can later estimate the probability of exceeding a threshold from its predictive distribution [@royston2006; @riley2025bmj].
+
+## Decisions you must make
+
+- Predict the 2-hour OGTT glucose value in mmol/L using information available at booking, following the A1 timing and eligibility decisions [@cohortreadme2026; @moons2025].
+- Specify the candidate parameter count, expected R², outcome mean and SD. Use 14 parameters, R² values from 0.20 to 0.30, mean 6.22 and SD 1.45 in this exercise [@riley2019part1; @cohortcheck2026].
+- Check the four criteria: shrinkage, optimism in R², precision of the residual SD, and precision of the mean outcome. Use the largest required N [@riley2019part1; @riley2020].
+
+::: {.callout-tip}
+## Do
+
+Assess individual-level precision alongside model-wide criteria, particularly for decisions near a cut-off [@riley2025bmj].
+:::
+
+::: {.callout-warning}
+## Avoid
+
+Justify input assumptions from comparable data or prior studies and rerun them across a plausible range [@riley2019part1; @riley2020].
+:::
+
+## Side-by-side command map
+
+Run these commands from the directory containing `_quarto.yml`. Stata uses the configured course Python environment for the shared validation calculations. R uses native code for the benchmarks, resampling and updating, with the shared comparison engine in A8 and B4 [@courseimplementation; @statapython].
+
+| Task | Stata | R | Python |
+|---|---|---|---|
+| Run the example for 2-hour glucose | `do scripts/b01-continuous-sample-size.do ogtt_2h` | `Rscript scripts/b01-continuous-sample-size.R ogtt_2h` | `python scripts/b01-continuous-sample-size.py --outcome ogtt_2h` |
+
+: Entry points for the same example [@pmsampsizer; @pmsampsizepy; @statapmsampsize]
+
+## Code
+
+:::: {.panel-tabset group="language"}
+
+### Stata
+
+```stata
+* Continuous outcomes and sample size
+* Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+* Run from the Quarto project folder. Stata 18/19 with course Python.
+* Timing: seconds for tables, several minutes for resampling or tuning.
+args outcome reps
+do "scripts/cpm-course.do" "b01" "`outcome'" "`reps'"
+```
+
+After installing the Stata command, a native check of the size calculation is `pmsampsize, type(c) rsquared(.25) parameters(14) intercept(6.22) sd(1.45)` [@statapmsampsize; @riley2020].
+
+### R
+
+```r
+# Continuous outcomes and sample size
+# Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+# R 4.5.0 for the core worked examples. Run from the Quarto project folder.
+# Timing: seconds for tables, several minutes for resampling or tuning.
+source("scripts/cpm-course.R")
+arguments <- commandArgs(trailingOnly = TRUE)
+outcome <- if (length(arguments) >= 1L) arguments[1] else NULL
+repetitions <- if (length(arguments) >= 2L) as.integer(arguments[2]) else 500L
+course_run("b01", outcome = outcome, reps = repetitions)
+```
+
+### Python
+
+```python
+"""Continuous outcomes and sample size.
+
+Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+Python 3.12.16. Timing: seconds for tables, minutes for resampling or tuning.
+Run from the Quarto project folder.
+"""
+from cpm_examples import main
+
+if __name__ == "__main__":
+    main("b01")
+```
+
+::::
+
+### Downloads
+
+- [Stata do-file](../scripts/b01-continuous-sample-size.do)
+- [R script](../scripts/b01-continuous-sample-size.R)
+- [Python script](../scripts/b01-continuous-sample-size.py)
+- [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+
+## What you should see
+
+| Expected R² | Parameters | Minimum N |
+| ---: | ---: | ---: |
+| 0.2 | 14 | 474 |
+| 0.25 | 14 | 368 |
+| 0.3 | 14 | 297 |
+
+: 2-hour glucose worked results [@courseimplementation]
+
+[Download the full table](../outputs/ogtt_2h-sample-size.csv).
+
+
+## Scenario switches
+
+Change anticipated R² by 0.05 while holding the number of candidate parameters fixed. [@courseimplementation]
+
+## Troubleshooting
+
+- If the analysis CSV cannot be found, reopen your terminal or statistical editor in the Quarto project directory [@cpmtutorial2026].
+- Check the software versions and package installation in [Set-up](../setup.qmd). For Stata’s bridge, use `python query` to confirm the course environment [@statapython; @cpmtutorial2026].
+- If a fit reports separation or imputation failure, check the training sample, predictor coding and event counts before comparing results [@puhr2017; @vanbuuren2018].
+
+## Write it up
+
+**Methods.** We planned a continuous-outcome model and varied anticipated R². We documented all planning inputs, including the unit and distribution of the outcome [@riley2019part1; @collins2024].
+
+::: {.callout-note collapse="true"}
+## TRIPOD+AI and PROBAST+AI
+
+Record the decisions and results from this step in the [reporting and appraisal worksheets](a14-reporting.qmd#reporting-worksheets). Use the applicable items for development and evaluation [@collins2024; @moons2025].
+:::
+
+## Further reading
+
+- [@riley2019part1]
+- [@riley2020]
+- [@riley2025bmj]
+- [@royston2006]
+
+## Check your understanding
+
+1. Which sizing criteria involve the residual SD and mean?
+2. What information is retained by predicting glucose in mmol/L?
+
+Continue with [B02. Outcome distribution and preparation](b02-continuous-distribution.qmd).
+
+## References
+
+::: {#refs}
+:::

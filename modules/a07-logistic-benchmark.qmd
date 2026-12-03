@@ -1,0 +1,166 @@
+---
+title: "A07. Logistic regression benchmark"
+description: "Fit a regression benchmark and make the full equation reproducible"
+date-modified: last-modified
+engine: markdown
+---
+
+::: {.callout-note}
+## In one sentence
+
+Fit a regression benchmark and make the full equation reproducible [@efthimiou2024; @bonnett2019].
+:::
+
+## Why it matters
+
+Logistic regression adds weighted terms on the log-odds scale. The total is the linear predictor η, and the probability is 1/(1 + exp(−η)). Coefficients describe associations conditional on the other terms [@efthimiou2024; @vangeloven2020].
+
+## Decisions you must make
+
+- Use the prespecified design from A6 and fit the complete model. Use the A5 deployable imputer for the prediction benchmark and carry an MI-pooled sensitivity analysis for complete inputs [@hoogland2020; @vanbuuren2018].
+- Check convergence, exceptionally large coefficients, leverage and the condition number of the design. Evaluate Firth when rare events create separation [@harrell2015; @puhr2017].
+- Report the intercept, all terms, confidence intervals, scaling, knots and imputation rule. Export a portable model and a saved equation table [@collins2024; @bonnett2019].
+
+::: {.callout-tip}
+## Do
+
+Keep the apparent metrics as a reference for estimating optimism in A9 [@steyerberg2001].
+:::
+
+::: {.callout-warning}
+## Avoid
+
+Interpret coefficients as part of a prediction equation. Assess individual variables using their contribution to a prediction in context [@vangeloven2020; @bonnett2019].
+:::
+
+## Side-by-side command map
+
+Run these commands from the directory containing `_quarto.yml`. Stata uses the configured course Python environment for the shared validation calculations. R uses native code for the benchmarks, resampling and updating, with the shared comparison engine in A8 and B4 [@courseimplementation; @statapython].
+
+| Task | Stata | R | Python |
+|---|---|---|---|
+| Run the example for GDM (common) | `do scripts/a07-logistic-benchmark.do gdm` | `Rscript scripts/a07-logistic-benchmark.R gdm` | `python scripts/a07-logistic-benchmark.py --outcome gdm` |
+
+: Entry points for the same example [@statapython; @rmanual; @pythondocs]
+
+## Code
+
+:::: {.panel-tabset group="language"}
+
+### Stata
+
+```stata
+* Logistic regression benchmark
+* Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+* Run from the Quarto project folder. Stata 18/19 with course Python.
+* Timing: seconds for tables, several minutes for resampling or tuning.
+args outcome reps
+do "scripts/cpm-course.do" "a07" "`outcome'" "`reps'"
+```
+
+### R
+
+```r
+# Logistic regression benchmark
+# Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+# R 4.5.0 for the core worked examples. Run from the Quarto project folder.
+# Timing: seconds for tables, several minutes for resampling or tuning.
+source("scripts/cpm-course.R")
+arguments <- commandArgs(trailingOnly = TRUE)
+outcome <- if (length(arguments) >= 1L) arguments[1] else NULL
+repetitions <- if (length(arguments) >= 2L) as.integer(arguments[2]) else 500L
+course_run("a07", outcome = outcome, reps = repetitions)
+```
+
+### Python
+
+```python
+"""Logistic regression benchmark.
+
+Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+Python 3.12.16. Timing: seconds for tables, minutes for resampling or tuning.
+Run from the Quarto project folder.
+"""
+from cpm_examples import main
+
+if __name__ == "__main__":
+    main("a07")
+```
+
+::::
+
+### Downloads
+
+- [Stata do-file](../scripts/a07-logistic-benchmark.do)
+- [R script](../scripts/a07-logistic-benchmark.R)
+- [Python script](../scripts/a07-logistic-benchmark.py)
+- [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+
+## What you should see
+
+:::: {.panel-tabset group="outcome"}
+
+### GDM (common)
+
+| Records | Parameters | AUROC | Brier error | Condition number |
+| ---: | ---: | ---: | ---: | ---: |
+| 10,000 | 13 | 0.852 | 0.097 | 11.103 |
+
+: GDM (common) worked results [@courseimplementation]
+
+[Download the full table](../outputs/gdm-apparent.csv). [Coefficients](../outputs/gdm-coefficients.csv). [MI-pooled coefficients](../outputs/gdm-pooled.csv). [Portable model with all coefficients and preprocessing](../outputs/gdm-model.json).
+
+
+### Pre-eclampsia (rare)
+
+| Records | Parameters | AUROC | Brier error | Condition number |
+| ---: | ---: | ---: | ---: | ---: |
+| 10,000 | 9 | 0.774 | 0.026 | 14.855 |
+
+: Pre-eclampsia (rare) worked results [@courseimplementation]
+
+[Download the full table](../outputs/preeclampsia-apparent.csv). [Coefficients](../outputs/preeclampsia-coefficients.csv). [MI-pooled coefficients](../outputs/preeclampsia-pooled.csv). [Portable model with all coefficients and preprocessing](../outputs/preeclampsia-model.json).
+
+
+::::
+
+## Scenario switches
+
+Compare the ordinary regression with the pooled development-only sensitivity analysis. [@courseimplementation]
+
+Use `preeclampsia` as the outcome argument in the Stata and R command map, or `--outcome preeclampsia` in `scripts/a07-logistic-benchmark.py` [@courseimplementation].
+
+## Troubleshooting
+
+- If the analysis CSV cannot be found, reopen your terminal or statistical editor in the Quarto project directory [@cpmtutorial2026].
+- Check the software versions and package installation in [Set-up](../setup.qmd). For Stata’s bridge, use `python query` to confirm the course environment [@statapython; @cpmtutorial2026].
+- If a fit reports separation or imputation failure, check the training sample, predictor coding and event counts before comparing results [@puhr2017; @vanbuuren2018].
+
+## Write it up
+
+**Methods.** Report the full benchmark and fit the imputation sensitivity analysis under its stated use setting. Give the number of records and events, the number of candidate terms, and any deficiencies in convergence or separation [@collins2024; @moons2025].
+
+::: {.callout-note collapse="true"}
+## TRIPOD+AI and PROBAST+AI
+
+Record the decisions and results from this step in the [reporting and appraisal worksheets](a14-reporting.qmd#reporting-worksheets). Use the applicable items for development and evaluation [@collins2024; @moons2025].
+:::
+
+## Further reading
+
+- [@efthimiou2024]
+- [@bonnett2019]
+- [@hoogland2020]
+- [@puhr2017]
+
+## Check your understanding
+
+1. How do you convert the linear predictor to a probability?
+2. Which quantities are conditional on the fitted model?
+
+Continue with [A08. Alternative modelling methods](a08-alternative-models.qmd).
+
+## References
+
+::: {#refs}
+:::

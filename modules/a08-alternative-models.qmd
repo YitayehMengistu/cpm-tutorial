@@ -1,0 +1,191 @@
+---
+title: "A08. Alternative modelling methods"
+description: "Compare flexible and penalised models with the same predictors, data split and performance measures"
+date-modified: last-modified
+engine: markdown
+---
+
+::: {.callout-note}
+## In one sentence
+
+Compare flexible and penalised models with the same predictors, data split and performance measures [@christodoulou2019; @collins2024part1].
+:::
+
+## Why it matters
+
+A systematic review found no consistent predictive performance advantage for machine learning over logistic regression in the included studies. Flexible models can require more data. Evaluate the output probabilities using calibration and decision consequences [@christodoulou2019; @vanderploeg2014; @vancalster2025].
+
+## Decisions you must make
+
+- Compare the logistic benchmark, Firth with intercept correction (FLIC), ridge, lasso, elastic net, probability forest and gradient boosting with each model assessed on the same 2023–2024 records [@puhr2017; @collins2024part1].
+- Tune with repeated five-fold cross-validation inside 2018–2022, repeating imputation and construction of the spline design inside each fit. In the ridge bootstrap demonstration, keep duplicate copies of a person in the same tuning fold [@martin2021; @kapoor2023].
+- For the PlGF subset, count events before fitting the extended model. Extra visits and tests affect availability, precision and comparison with a booking-only strategy [@cohortreadme2026; @hoogland2020; @puhr2017].
+
+::: {.callout-tip}
+## Do
+
+Keep the natural prevalence. Report all compared models and check their calibration, Brier error and net benefit in addition to AUROC [@vandengoorbergh2022; @vancalster2025].
+:::
+
+::: {.callout-warning}
+## Avoid
+
+Evaluate classification probabilities directly. A support vector machine decision score requires a calibration step. Use an explanation such as a SHAP plot to describe model behaviour, with any clinical interpretation limited to the predictive task [@sklearncalibration; @vangeloven2020].
+:::
+
+## Method choices
+
+| Method | Main choice | What to examine |
+|---|---|---|
+| Logistic regression | Prespecified terms and shapes | Equation, calibration and net benefit |
+| Firth with FLIC | Fit bias-reduced slopes, then correct intercept | Separation and mean risk |
+| Ridge | Shrink all slopes | Tuning variability |
+| Lasso and elastic net | Set the amount and mixture of shrinkage | Selection stability and calibration |
+| Probability forest | Set trees and minimum leaf size | Probability calibration and prediction spread |
+| Gradient boosting | Set tree complexity and shrinkage | Overconfidence and net benefit |
+
+: Comparison in one validation framework [@puhr2017; @martin2021; @vancalster2025]
+
+## Side-by-side command map
+
+Run these commands from the directory containing `_quarto.yml`. Stata uses the configured course Python environment for the shared validation calculations. R uses native code for the benchmarks, resampling and updating, with the shared comparison engine in A8 and B4 [@courseimplementation; @statapython].
+
+| Task | Stata | R | Python |
+|---|---|---|---|
+| Run the example for GDM (common) | `do scripts/a08-alternative-models.do gdm` | `Rscript scripts/a08-alternative-models.R gdm` | `python scripts/a08-alternative-models.py --outcome gdm` |
+
+: Entry points for the same example [@sklearnmethods; @statah2o]
+
+## Code
+
+:::: {.panel-tabset group="language"}
+
+### Stata
+
+```stata
+* Alternative modelling methods
+* Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+* Run from the Quarto project folder. Stata 18/19 with course Python.
+* Timing: seconds for tables, several minutes for resampling or tuning.
+args outcome reps
+do "scripts/cpm-course.do" "a08" "`outcome'" "`reps'"
+```
+
+### R
+
+```r
+# Alternative modelling methods
+# Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+# R 4.5.0 for the core worked examples. Run from the Quarto project folder.
+# Timing: seconds for tables, several minutes for resampling or tuning.
+source("scripts/cpm-course.R")
+arguments <- commandArgs(trailingOnly = TRUE)
+outcome <- if (length(arguments) >= 1L) arguments[1] else NULL
+repetitions <- if (length(arguments) >= 2L) as.integer(arguments[2]) else 500L
+course_run("a08", outcome = outcome, reps = repetitions)
+```
+
+### Python
+
+```python
+"""Alternative modelling methods.
+
+Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+Python 3.12.16. Timing: seconds for tables, minutes for resampling or tuning.
+Run from the Quarto project folder.
+"""
+from cpm_examples import main
+
+if __name__ == "__main__":
+    main("a08")
+```
+
+::::
+
+### Downloads
+
+- [Stata do-file](../scripts/a08-alternative-models.do)
+- [R script](../scripts/a08-alternative-models.R)
+- [Python script](../scripts/a08-alternative-models.py)
+- [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+
+## What you should see
+
+:::: {.panel-tabset group="outcome"}
+
+### GDM (common)
+
+| Method | AUROC | Offset intercept | Slope | Brier error | Net benefit |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| prespecified regression | 0.856 | 0.312 | 1.045 | 0.108 | 0.131 |
+| Firth with FLIC | 0.856 | 0.312 | 1.049 | 0.108 | 0.131 |
+| ridge | 0.856 | 0.311 | 1.05 | 0.108 | 0.131 |
+| lasso | 0.856 | 0.311 | 1.055 | 0.108 | 0.131 |
+| elastic net | 0.856 | 0.311 | 1.053 | 0.108 | 0.131 |
+| random forest | 0.841 | 0.275 | 1.124 | 0.111 | 0.13 |
+| gradient boosting | 0.847 | 0.306 | 1.002 | 0.111 | 0.13 |
+
+: GDM (common) worked results [@courseimplementation]
+
+[Download the full table](../outputs/gdm-method-comparison.csv). [Ridge tuning stability](../outputs/gdm-ridge-tuning-stability.csv).
+
+
+### Pre-eclampsia (rare)
+
+| Method | AUROC | Offset intercept | Slope | Brier error | Net benefit |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| prespecified regression | 0.747 | 0.075 | 0.873 | 0.028 | 0.015 |
+| Firth with FLIC | 0.747 | 0.075 | 0.874 | 0.028 | 0.015 |
+| ridge | 0.746 | 0.075 | 0.884 | 0.028 | 0.015 |
+| lasso | 0.741 | 0.074 | 0.889 | 0.028 | 0.015 |
+| elastic net | 0.743 | 0.075 | 0.886 | 0.028 | 0.015 |
+| random forest | 0.754 | 0.075 | 0.947 | 0.028 | 0.016 |
+| gradient boosting | 0.747 | 0.117 | 0.821 | 0.028 | 0.015 |
+
+: Pre-eclampsia (rare) worked results [@courseimplementation]
+
+[Download the full table](../outputs/preeclampsia-method-comparison.csv). [Ridge tuning stability](../outputs/preeclampsia-ridge-tuning-stability.csv). [PlGF subset with FLIC](../outputs/preeclampsia-plgf-flic.csv).
+
+
+::::
+
+## Scenario switches
+
+Compare the methods on the fixed later cohort and inspect tuning variability before choosing. [@courseimplementation]
+
+Use `preeclampsia` as the outcome argument in the Stata and R command map, or `--outcome preeclampsia` in `scripts/a08-alternative-models.py` [@courseimplementation].
+
+## Troubleshooting
+
+- If the analysis CSV cannot be found, reopen your terminal or statistical editor in the Quarto project directory [@cpmtutorial2026].
+- Check the software versions and package installation in [Set-up](../setup.qmd). For Stata’s bridge, use `python query` to confirm the course environment [@statapython; @cpmtutorial2026].
+- If a fit reports separation or imputation failure, check the training sample, predictor coding and event counts before comparing results [@puhr2017; @vanbuuren2018].
+
+## Write it up
+
+**Methods.** Specify which grid was tuned, the tuning metric, each validation split and any recalibration. Choose on prespecified performance criteria, including clinical utility and transparency, with uncertainty reported [@collins2024; @vancalster2025].
+
+::: {.callout-note collapse="true"}
+## TRIPOD+AI and PROBAST+AI
+
+Record the decisions and results from this step in the [reporting and appraisal worksheets](a14-reporting.qmd#reporting-worksheets). Use the applicable items for development and evaluation [@collins2024; @moons2025].
+:::
+
+## Further reading
+
+- [@puhr2017]
+- [@martin2021]
+- [@christodoulou2019]
+- [@vanderploeg2014]
+
+## Check your understanding
+
+1. Where must the parameter search occur?
+2. What does FLIC correct in rare-outcome risk estimation?
+
+Continue with [A09. Internal validation](a09-internal-validation.qmd).
+
+## References
+
+::: {#refs}
+:::

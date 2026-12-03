@@ -1,0 +1,178 @@
+---
+title: "A09. Internal validation"
+description: "Estimate how much performance would change if the development procedure were repeated"
+date-modified: last-modified
+engine: markdown
+---
+
+::: {.callout-note}
+## In one sentence
+
+Estimate how much performance would change if the development procedure were repeated [@steyerberg2001].
+:::
+
+## Why it matters
+
+Apparent performance is measured on the development data. Optimism is its expected advantage over performance on comparable new observations. A bootstrap refit repeats the modelling procedure and compares its predictions in the resample and the original cohort [@steyerberg2001; @steyerberg2016].
+
+## Decisions you must make
+
+- Draw N rows with replacement. Refit the whole prespecified pipeline inside each draw, including the imputer and spline basis. Apply the refit to both the draw and the original cohort [@steyerberg2001; @wahl2016].
+- Subtract the mean resample-minus-original difference from each apparent metric. Keep signed differences for calibration and scores where smaller is better [@steyerberg2001; @vancalster2025].
+- Hold out one hospital at a time and refit on the others to examine transport within the simulated multicentre cohort. Use a separate forward-looking split for temporal validation [@steyerberg2016; @debray2023].
+
+::: {.callout-tip}
+## Do
+
+Use at least 500 repetitions for the worked bootstrap. Repeat tuning or variable selection inside each resample if the intended pipeline uses it [@steyerberg2001; @martin2021].
+:::
+
+::: {.callout-warning}
+## Avoid
+
+Use repeated or nested cross-validation when a tuning-heavy comparison makes bootstrap refits impractical. Keep the test split outside the tuning procedure [@collins2024part1; @kapoor2023].
+:::
+
+## Shrinkage
+
+Use the optimism-corrected calibration slope to assess the potential value of uniform shrinkage. If you shrink the slopes, re-estimate the intercept on development data to restore average risk. The final shrunk pipeline needs its own evaluation [@steyerberg2001; @collins2024part1].
+
+## Side-by-side command map
+
+Run these commands from the directory containing `_quarto.yml`. Stata uses the configured course Python environment for the shared validation calculations. R uses native code for the benchmarks, resampling and updating, with the shared comparison engine in A8 and B4 [@courseimplementation; @statapython].
+
+| Task | Stata | R | Python |
+|---|---|---|---|
+| Run the example for GDM (common) | `do scripts/a09-internal-validation.do gdm` | `Rscript scripts/a09-internal-validation.R gdm` | `python scripts/a09-internal-validation.py --outcome gdm` |
+
+: Entry points for the same example [@statapython; @rmanual; @pythondocs]
+
+## Code
+
+:::: {.panel-tabset group="language"}
+
+### Stata
+
+```stata
+* Internal validation
+* Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+* Run from the Quarto project folder. Stata 18/19 with course Python.
+* Timing: seconds for tables, several minutes for resampling or tuning.
+args outcome reps
+do "scripts/cpm-course.do" "a09" "`outcome'" "`reps'"
+```
+
+### R
+
+```r
+# Internal validation
+# Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+# R 4.5.0 for the core worked examples. Run from the Quarto project folder.
+# Timing: seconds for tables, several minutes for resampling or tuning.
+source("scripts/cpm-course.R")
+arguments <- commandArgs(trailingOnly = TRUE)
+outcome <- if (length(arguments) >= 1L) arguments[1] else NULL
+repetitions <- if (length(arguments) >= 2L) as.integer(arguments[2]) else 500L
+course_run("a09", outcome = outcome, reps = repetitions)
+```
+
+### Python
+
+```python
+"""Internal validation.
+
+Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+Python 3.12.16. Timing: seconds for tables, minutes for resampling or tuning.
+Run from the Quarto project folder.
+"""
+from cpm_examples import main
+
+if __name__ == "__main__":
+    main("a09")
+```
+
+::::
+
+### Downloads
+
+- [Stata do-file](../scripts/a09-internal-validation.do)
+- [R script](../scripts/a09-internal-validation.R)
+- [Python script](../scripts/a09-internal-validation.py)
+- [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+
+## What you should see
+
+:::: {.panel-tabset group="outcome"}
+
+### GDM (common)
+
+| Metric | Apparent | Optimism | Corrected |
+| --- | ---: | ---: | ---: |
+| Brier error | 0.097 | -0.001 | 0.098 |
+| AUROC | 0.852 | 0.001 | 0.851 |
+| Offset intercept | -0 | -0.002 | 0.002 |
+| Slope | 1 | 0.008 | 0.992 |
+| Nagelkerke R² | 0.389 | 0.004 | 0.386 |
+
+: GDM (common) worked results [@courseimplementation]
+
+[Download the full table](../outputs/gdm-optimism.csv). [Leave-one-site-out validation](../outputs/gdm-leave-site-out.csv). [Leave-one-year-out evaluation](../outputs/gdm-leave-year-out.csv). [Random-effects summary by site](../outputs/gdm-site-synthesis.csv).
+
+
+### Pre-eclampsia (rare)
+
+| Metric | Apparent | Optimism | Corrected |
+| --- | ---: | ---: | ---: |
+| Brier error | 0.026 | -0 | 0.027 |
+| AUROC | 0.774 | 0.006 | 0.769 |
+| Offset intercept | -0 | 0 | -0 |
+| Slope | 1 | 0.028 | 0.972 |
+| Nagelkerke R² | 0.134 | 0.009 | 0.124 |
+
+: Pre-eclampsia (rare) worked results [@courseimplementation]
+
+[Download the full table](../outputs/preeclampsia-optimism.csv). [Leave-one-site-out validation](../outputs/preeclampsia-leave-site-out.csv). [Leave-one-year-out evaluation](../outputs/preeclampsia-leave-year-out.csv). [Random-effects summary by site](../outputs/preeclampsia-site-synthesis.csv).
+
+
+::::
+
+## Scenario switches
+
+Compare the site-specific measures with the full-cohort optimism-corrected estimates. [@courseimplementation]
+
+Use `preeclampsia` as the outcome argument in the Stata and R command map, or `--outcome preeclampsia` in `scripts/a09-internal-validation.py` [@courseimplementation].
+
+## Troubleshooting
+
+- If the analysis CSV cannot be found, reopen your terminal or statistical editor in the Quarto project directory [@cpmtutorial2026].
+- Check the software versions and package installation in [Set-up](../setup.qmd). For Stata’s bridge, use `python query` to confirm the course environment [@statapython; @cpmtutorial2026].
+- If a fit reports separation or imputation failure, check the training sample, predictor coding and event counts before comparing results [@puhr2017; @vanbuuren2018].
+
+## Write it up
+
+**Results.** Report apparent and corrected metrics with the number of resamples, and show held-out hospital estimates separately. The site synthesis pools logit AUROC estimates with within-site bootstrap variance and a random-effects variance. Treat the estimate of heterogeneity from five hospitals cautiously [@steyerberg2016; @debray2023].
+
+::: {.callout-note collapse="true"}
+## TRIPOD+AI and PROBAST+AI
+
+Record the decisions and results from this step in the [reporting and appraisal worksheets](a14-reporting.qmd#reporting-worksheets). Use the applicable items for development and evaluation [@collins2024; @moons2025].
+:::
+
+## Further reading
+
+- [@steyerberg2001]
+- [@steyerberg2016]
+- [@wahl2016]
+- [@martin2021]
+
+## Check your understanding
+
+1. What is refitted inside each draw?
+2. How does leaving out a hospital differ from external validation in a new healthcare system?
+
+Continue with [A10. Performance assessment](a10-performance.qmd).
+
+## References
+
+::: {#refs}
+:::

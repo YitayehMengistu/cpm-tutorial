@@ -9,6 +9,8 @@ project:
     - "data/*"
     - "scripts/*"
     - "outputs/*.csv"
+    - "outputs/*.svg"
+    - "outputs/*-model.json"
     - CITATION.cff
     - references.bib
 
@@ -31,6 +33,8 @@ website:
     right:
       - href: https://yitayehmengistu.github.io/prognosis-methods-hub-site/
         text: Prognosis Methods Hub
+      - href: https://living-gdm-prediction-model-registry.onrender.com/catalogue
+        text: Evidence catalogue
   sidebar:
     style: docked
     contents:
@@ -48,10 +52,54 @@ website:
             text: Part A roadmap
           - href: modules/a01-framing.qmd
             text: "A1. Problem identification and framing"
+          - href: modules/a02-existing-models.qmd
+            text: "A02. Existing models, protocol and registration"
+          - href: modules/a03-sample-size.qmd
+            text: "A03. Sample size"
+          - href: modules/a04-data-exploration.qmd
+            text: "A04. Data preparation and exploration"
+          - href: modules/a05-missing-data.qmd
+            text: "A05. Missing data"
+          - href: modules/a06-predictors.qmd
+            text: "A06. Predictors and functional form"
+          - href: modules/a07-logistic-benchmark.qmd
+            text: "A07. Logistic regression benchmark"
+          - href: modules/a08-alternative-models.qmd
+            text: "A08. Alternative modelling methods"
+          - href: modules/a09-internal-validation.qmd
+            text: "A09. Internal validation"
+          - href: modules/a10-performance.qmd
+            text: "A10. Performance assessment"
+          - href: modules/a11-stability.qmd
+            text: "A11. Stability and uncertainty"
+          - href: modules/a12-presenting-model.qmd
+            text: "A12. Presenting the model"
+          - href: modules/a13-external-validation.qmd
+            text: "A13. External validation and updating"
+          - href: modules/a14-reporting.qmd
+            text: "A14. Reporting and appraisal"
+          - href: modules/a15-beyond-validation.qmd
+            text: "A15. Beyond validation"
       - section: "Part B · Continuous outcome"
         contents:
           - href: index.qmd#part-b-continuous-outcome
             text: Part B roadmap
+          - href: modules/b01-continuous-sample-size.qmd
+            text: "B01. Continuous outcomes and sample size"
+          - href: modules/b02-continuous-distribution.qmd
+            text: "B02. Outcome distribution and preparation"
+          - href: modules/b03-linear-benchmark.qmd
+            text: "B03. Linear regression benchmark"
+          - href: modules/b04-continuous-alternatives.qmd
+            text: "B04. Alternative methods for continuous outcomes"
+          - href: modules/b05-continuous-internal-validation.qmd
+            text: "B05. Internal validation for continuous outcomes"
+          - href: modules/b06-continuous-performance.qmd
+            text: "B06. Continuous performance and decision curves"
+          - href: modules/b07-continuous-external-validation.qmd
+            text: "B07. External validation and updating for continuous outcomes"
+          - href: modules/b08-continuous-reporting.qmd
+            text: "B08. Reporting and appraisal for continuous outcomes"
       - section: Reference
         contents:
           - rosetta.qmd

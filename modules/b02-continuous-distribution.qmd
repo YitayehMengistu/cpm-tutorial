@@ -1,0 +1,148 @@
+---
+title: "B02. Outcome distribution and preparation"
+description: "Check the distribution of the measured outcome and decide whether to model it on its original scale"
+date-modified: last-modified
+engine: markdown
+---
+
+::: {.callout-note}
+## In one sentence
+
+Check the distribution of the measured outcome and decide whether to model it on its original scale [@efthimiou2024; @riley2019part1].
+:::
+
+## Why it matters
+
+Glucose values need a consistent unit, comparable test timing and plausible ranges. Skewness in the outcome and residuals helps guide whether a change of scale is worth considering [@cohortreadme2026; @harrell2015].
+
+## Decisions you must make
+
+- Summarise number of observations, mean, SD, median, skewness and the histogram. Verify unusual readings against the data source [@collins2024; @harrell2015].
+- Use the original mmol/L scale for the benchmark and check residuals in B3. If fitting log-glucose, estimate the mean on the original scale using a smearing factor under suitable error assumptions [@duan1983; @harrell2015].
+- Calculate the smearing factor from development residuals as the average of exp(residual). Multiply exp(predicted log glucose) by that factor when targeting the original-scale mean [@duan1983].
+
+::: {.callout-tip}
+## Do
+
+Distinguish clinically plausible extremes from transcription errors. State which records were corrected or excluded [@collins2024; @moons2025].
+:::
+
+::: {.callout-warning}
+## Avoid
+
+Keep the continuous outcome for modelling. Apply cut-offs to its estimated predictive distribution in B6 [@royston2006; @riley2025bmj].
+:::
+
+## Side-by-side command map
+
+Run these commands from the directory containing `_quarto.yml`. Stata uses the configured course Python environment for the shared validation calculations. R uses native code for the benchmarks, resampling and updating, with the shared comparison engine in A8 and B4 [@courseimplementation; @statapython].
+
+| Task | Stata | R | Python |
+|---|---|---|---|
+| Run the example for 2-hour glucose | `do scripts/b02-continuous-distribution.do ogtt_2h` | `Rscript scripts/b02-continuous-distribution.R ogtt_2h` | `python scripts/b02-continuous-distribution.py --outcome ogtt_2h` |
+
+: Entry points for the same example [@statapython; @rmanual; @pythondocs]
+
+## Code
+
+:::: {.panel-tabset group="language"}
+
+### Stata
+
+```stata
+* Outcome distribution and preparation
+* Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+* Run from the Quarto project folder. Stata 18/19 with course Python.
+* Timing: seconds for tables, several minutes for resampling or tuning.
+args outcome reps
+do "scripts/cpm-course.do" "b02" "`outcome'" "`reps'"
+```
+
+### R
+
+```r
+# Outcome distribution and preparation
+# Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+# R 4.5.0 for the core worked examples. Run from the Quarto project folder.
+# Timing: seconds for tables, several minutes for resampling or tuning.
+source("scripts/cpm-course.R")
+arguments <- commandArgs(trailingOnly = TRUE)
+outcome <- if (length(arguments) >= 1L) arguments[1] else NULL
+repetitions <- if (length(arguments) >= 2L) as.integer(arguments[2]) else 500L
+course_run("b02", outcome = outcome, reps = repetitions)
+```
+
+### Python
+
+```python
+"""Outcome distribution and preparation.
+
+Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+Python 3.12.16. Timing: seconds for tables, minutes for resampling or tuning.
+Run from the Quarto project folder.
+"""
+from cpm_examples import main
+
+if __name__ == "__main__":
+    main("b02")
+```
+
+::::
+
+### Downloads
+
+- [Stata do-file](../scripts/b02-continuous-distribution.do)
+- [R script](../scripts/b02-continuous-distribution.R)
+- [Python script](../scripts/b02-continuous-distribution.py)
+- [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+
+## What you should see
+
+| Records | Mean | Sd | Skewness | Median | Smearing factor |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 10,000 | 6.223 | 1.45 | 0.177 | 6.2 | 1.021 |
+
+: 2-hour glucose worked results [@courseimplementation]
+
+[Download the full table](../outputs/ogtt_2h-distribution.csv).
+
+![Distribution of measured 2-hour glucose in mmol/L](../outputs/ogtt_2h-histogram.svg){fig-alt='Distribution of measured 2-hour glucose in mmol/L'}
+
+
+## Scenario switches
+
+Compare the log-scale model’s original-scale mean with and without smearing. [@courseimplementation]
+
+## Troubleshooting
+
+- If the analysis CSV cannot be found, reopen your terminal or statistical editor in the Quarto project directory [@cpmtutorial2026].
+- Check the software versions and package installation in [Set-up](../setup.qmd). For Stata’s bridge, use `python query` to confirm the course environment [@statapython; @cpmtutorial2026].
+- If a fit reports separation or imputation failure, check the training sample, predictor coding and event counts before comparing results [@puhr2017; @vanbuuren2018].
+
+## Write it up
+
+**Results.** Report the outcome range and distribution. If transforming, distinguish the fitted scale from the scale reported to clinicians and explain how the back-transformation was estimated [@duan1983; @collins2024].
+
+::: {.callout-note collapse="true"}
+## TRIPOD+AI and PROBAST+AI
+
+Record the decisions and results from this step in the [reporting and appraisal worksheets](a14-reporting.qmd#reporting-worksheets). Use the applicable items for development and evaluation [@collins2024; @moons2025].
+:::
+
+## Further reading
+
+- [@duan1983]
+- [@harrell2015]
+- [@royston2006]
+
+## Check your understanding
+
+1. Why can exponentiating a fitted log value underestimate the original-scale mean?
+2. Which source would you check if the unit looked implausible?
+
+Continue with [B03. Linear regression benchmark](b03-linear-benchmark.qmd).
+
+## References
+
+::: {#refs}
+:::

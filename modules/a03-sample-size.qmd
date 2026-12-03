@@ -1,0 +1,178 @@
+---
+title: "A03. Sample size"
+description: "Calculate the minimum development sample size and the parameter budget before fitting"
+date-modified: last-modified
+engine: markdown
+---
+
+::: {.callout-note}
+## In one sentence
+
+Calculate the minimum development sample size and the parameter budget before fitting [@riley2020].
+:::
+
+## Why it matters
+
+The Riley criteria for binary outcomes aim for expected shrinkage of at least 0.90, optimism in Nagelkerke R² of at most 0.05, and precise estimation of overall risk. The largest required sample size governs [@riley2019part2; @riley2020].
+
+## Decisions you must make
+
+- Count parameters before fitting. A factor with four levels contributes three terms. A restricted spline with three knots contributes two. Count all proposed terms, including interactions, apart from the intercept [@riley2020].
+- Use an anticipated Cox–Snell R² from comparable research. If only the AUROC is available, use it and the anticipated prevalence to approximate R² and show a sensitivity analysis [@riley2021a; @riley2020].
+- For fixed data, reverse the two shrinkage calculations to estimate how many parameters the available N can support. Examine the full cohort and the subset with placental growth factor (PlGF) available [@riley2019part2; @cohortreadme2026].
+
+::: {.callout-tip}
+## Do
+
+Pre-specify an input range. Retain the natural event prevalence and plan separate external validation precision [@riley2020; @riley2024part3].
+:::
+
+::: {.callout-warning}
+## Avoid
+
+Use the criteria directly. Flexible machine-learning models should also be examined with learning curves or simulation, since the regression calculation does not establish their adequacy [@vanderploeg2014; @pmsims].
+:::
+
+## Planning inputs
+
+The examples use 20 candidate parameters, prevalence 0.166 and AUROC 0.80 for GDM. For pre-eclampsia, use 15, 0.029 and 0.78. The teaching calculator uses seed 2026 when converting AUROC to R². With the current Python package this gives 1,013 and 4,197 as the respective minimum Ns, which differ from the illustrative README calculations [@cohortreadme2026; @pmsampsizepy; @riley2021a].
+
+## Side-by-side command map
+
+Run these commands from the directory containing `_quarto.yml`. Stata uses the configured course Python environment for the shared validation calculations. R uses native code for the benchmarks, resampling and updating, with the shared comparison engine in A8 and B4 [@courseimplementation; @statapython].
+
+| Task | Stata | R | Python |
+|---|---|---|---|
+| Run the example for GDM (common) | `do scripts/a03-sample-size.do gdm` | `Rscript scripts/a03-sample-size.R gdm` | `python scripts/a03-sample-size.py --outcome gdm` |
+
+: Entry points for the same example [@pmsampsizer; @pmsampsizepy; @statapmsampsize]
+
+## Code
+
+:::: {.panel-tabset group="language"}
+
+### Stata
+
+```stata
+* Sample size
+* Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+* Run from the Quarto project folder. Stata 18/19 with course Python.
+* Timing: seconds for tables, several minutes for resampling or tuning.
+args outcome reps
+do "scripts/cpm-course.do" "a03" "`outcome'" "`reps'"
+```
+
+After installing the Stata command, a native check of the size calculation is `pmsampsize, type(b) csrsquared(.1613) prevalence(.166) parameters(20)` [@statapmsampsize; @riley2020].
+
+### R
+
+```r
+# Sample size
+# Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+# R 4.5.0 for the core worked examples. Run from the Quarto project folder.
+# Timing: seconds for tables, several minutes for resampling or tuning.
+source("scripts/cpm-course.R")
+arguments <- commandArgs(trailingOnly = TRUE)
+outcome <- if (length(arguments) >= 1L) arguments[1] else NULL
+repetitions <- if (length(arguments) >= 2L) as.integer(arguments[2]) else 500L
+course_run("a03", outcome = outcome, reps = repetitions)
+```
+
+### Python
+
+```python
+"""Sample size.
+
+Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+Python 3.12.16. Timing: seconds for tables, minutes for resampling or tuning.
+Run from the Quarto project folder.
+"""
+from cpm_examples import main
+
+if __name__ == "__main__":
+    main("a03")
+```
+
+::::
+
+### Downloads
+
+- [Stata do-file](../scripts/a03-sample-size.do)
+- [R script](../scripts/a03-sample-size.R)
+- [Python script](../scripts/a03-sample-size.py)
+- [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+
+## What you should see
+
+:::: {.panel-tabset group="outcome"}
+
+### GDM (common)
+
+| Expected AUROC | Parameters | Minimum N | Expected events | Driving criterion |
+| ---: | ---: | ---: | ---: | --- |
+| 0.75 | 20 | 1,524 | 253 | Criteria 1 |
+| 0.8 | 20 | 1,013 | 169 | Criteria 1 |
+| 0.85 | 20 | 702 | 117 | Criteria 1 |
+
+: GDM (common) worked results [@courseimplementation]
+
+[Download the full table](../outputs/gdm-sample-size.csv). [Parameter budget](../outputs/gdm-parameter-budget.csv).
+
+
+### Pre-eclampsia (rare)
+
+| Expected AUROC | Parameters | Minimum N | Expected events | Driving criterion |
+| ---: | ---: | ---: | ---: | --- |
+| 0.73 | 15 | 6,642 | 193 | Criteria 1 |
+| 0.78 | 15 | 4,197 | 122 | Criteria 1 |
+| 0.83 | 15 | 2,779 | 81 | Criteria 1 |
+
+: Pre-eclampsia (rare) worked results [@courseimplementation]
+
+[Download the full table](../outputs/preeclampsia-sample-size.csv). [Parameter budget](../outputs/preeclampsia-parameter-budget.csv).
+
+
+::::
+
+## Scenario switches
+
+Keeping the parameter count constant, change anticipated AUROC by 0.05 and repeat. [@courseimplementation]
+
+Use `preeclampsia` as the outcome argument in the Stata and R command map, or `--outcome preeclampsia` in `scripts/a03-sample-size.py` [@courseimplementation].
+
+## Troubleshooting
+
+- If the analysis CSV cannot be found, reopen your terminal or statistical editor in the Quarto project directory [@cpmtutorial2026].
+- Check the software versions and package installation in [Set-up](../setup.qmd). For Stata’s bridge, use `python query` to confirm the course environment [@statapython; @cpmtutorial2026].
+- If a fit reports separation or imputation failure, check the training sample, predictor coding and event counts before comparing results [@puhr2017; @vanbuuren2018].
+
+## Write it up
+
+**Methods.** We specified prevalence, anticipated AUROC and candidate parameter counts before estimating the required size. We varied anticipated AUROC by ±0.05 and calculated a parameter budget for the available cohort [@riley2020; @riley2021a].
+
+**Appraisal.** Report how the sample size was justified and consider how uncertain individual risks may be even when the overall requirements are met [@collins2024; @moons2025; @riley2025bmj].
+
+::: {.callout-note collapse="true"}
+## TRIPOD+AI and PROBAST+AI
+
+Record the decisions and results from this step in the [reporting and appraisal worksheets](a14-reporting.qmd#reporting-worksheets). Use the applicable items for development and evaluation [@collins2024; @moons2025].
+:::
+
+## Further reading
+
+- [@riley2020]
+- [@riley2019part2]
+- [@riley2021a]
+- [@riley2025bmj]
+
+## Check your understanding
+
+1. Why do two spline terms count twice?
+2. How does a lower anticipated R² change your minimum sample size?
+
+Continue with [A04. Data preparation and exploration](a04-data-exploration.qmd).
+
+## References
+
+::: {#refs}
+:::

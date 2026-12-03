@@ -1,0 +1,62 @@
+---
+title: "A15. Beyond validation"
+description: "Plan how to evaluate a prediction tool as part of a real clinical workflow"
+date-modified: last-modified
+engine: markdown
+---
+
+::: {.callout-note}
+## In one sentence
+
+Plan how to evaluate a prediction tool as part of a real clinical workflow [@kappen2018; @vasey2022].
+:::
+
+## Why it matters
+
+Reliable predictions alone do not demonstrate improved care. Clinical impact also depends on whether people can use the model and act appropriately on its results [@kappen2018; @vasey2022].
+
+## Decisions you must make
+
+- Define the model-assisted workflow, who sees the estimate and what they can do. Specify patient outcomes, workflow outcomes and potential harms [@kappen2018; @vasey2022].
+- Start with silent evaluation, where the system records predictions while care follows usual practice. Use early live evaluation and DECIDE-AI to report usability and safety if predictions are shown [@vasey2022].
+- To evaluate impact, consider a cluster randomised study or stepped-wedge design when teams or sites share the intervention. Agree how to assess implementation and clinical outcomes [@kappen2018].
+
+::: {.callout-tip}
+## Do
+
+Assign ownership for measurement, review, escalation and monitoring. Track calibration drift, case mix, missingness, subgroup performance and uptake over calendar time [@vasey2022; @binuya2022].
+:::
+
+::: {.callout-warning}
+## Avoid
+
+Specify what would trigger an update, who approves it and how the updated tool will be tested before reuse [@binuya2022; @vasey2022].
+:::
+
+## Write it up
+
+**Implementation plan.** Name the accountable clinical team, success criteria, safety checks, evaluation design, review schedule and plan for stopping or updating the model [@kappen2018; @vasey2022].
+
+::: {.callout-note collapse="true"}
+## TRIPOD+AI and PROBAST+AI
+
+Record the decisions and results from this step in the [reporting and appraisal worksheets](a14-reporting.qmd#reporting-worksheets). Use the applicable items for development and evaluation [@collins2024; @moons2025].
+:::
+
+## Further reading
+
+- [@kappen2018]
+- [@vasey2022]
+- [@binuya2022]
+
+## Check your understanding
+
+1. What can a silent evaluation establish?
+2. Which decision and outcome would you measure in an impact trial?
+
+Continue with [B01. Continuous outcomes and sample size](b01-continuous-sample-size.qmd).
+
+## References
+
+::: {#refs}
+:::

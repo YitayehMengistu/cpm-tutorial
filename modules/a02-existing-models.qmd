@@ -1,0 +1,77 @@
+---
+title: "A02. Existing models, protocol and registration"
+description: "Decide whether to validate, update or develop a model, then record that decision before analysis"
+date-modified: last-modified
+engine: markdown
+---
+
+::: {.callout-note}
+## In one sentence
+
+Decide whether to validate, update or develop a model, then record that decision before analysis [@steyerberg2013; @collins2024part1].
+:::
+
+## Why it matters
+
+Search with the population, outcome and time of prediction from [A1](a01-framing.qmd). Combine a clinical search with a prediction-model filter and check references of relevant reviews [@geersing2012; @moons2014]. An apparently strong model may still be unsuitable if its outcome, timing or intended users differ [@riley2024part2].
+
+## Decisions you must make
+
+- Search MEDLINE and relevant systematic reviews. For GDM, start with the [GDM evidence catalogue](https://living-gdm-prediction-model-registry.onrender.com/catalogue). Record databases, dates, exact queries and screening rules [@geersing2012; @moons2014; @gdmregistry].
+- Extract the target population, prediction time, outcome, candidate measurements, full equation, internal and external performance, and reported limitations using CHARMS [@moons2014].
+- Review applicability and quality with PROBAST+AI. Check data access, patient and public involvement, ethics review or exemption, and permitted sharing before using real data [@moons2025; @collins2024].
+
+::: {.callout-tip}
+## Do
+
+Validate a suitable published equation first. Consider updating when applicability is plausible and performance needs improvement. Develop a new model only when the search and target question justify it [@collins2024part1; @binuya2022].
+:::
+
+::: {.callout-warning}
+## Avoid
+
+Record proposed choices and departures from the protocol as they occur [@collins2024].
+:::
+
+## Decision record
+
+| Finding from the search | Planned action |
+|---|---|
+| Suitable model with an available equation | Test the locked model in the intended population. |
+| Suitable model with poor calibration on new data | Evaluate first, then consider an update and test the update on separate data. |
+| No suitable model and a clear care decision | Justify development and plan the whole workflow before fitting. |
+
+: Model search decisions [@riley2024part2; @binuya2022]
+
+## Write it up
+
+**Protocol.** Document the research question, data provenance, inclusion criteria, prediction time, candidate parameters, sample size, missing data policy, models, comparisons, resampling, performance measures, subgroups, and planned clinical context. Register or timestamp the protocol and analysis plan before examining outcomes, for example through [OSF Registries](https://osf.io/registries) [@collins2024; @osfregister].
+
+**Worked decision.** The course develops a benchmark in simulated data to demonstrate the workflow. A real GDM or pre-eclampsia project would first evaluate suitable published models and obtain any missing implementation details [@cohortreadme2026; @collins2024part1; @riley2024part2].
+
+**Reporting.** TRIPOD+AI items 3–4 and 18 cover clinical context, objectives and open science. Use PROBAST+AI to capture concerns about the population, predictor availability and outcome before fitting [@collins2024; @moons2025].
+
+::: {.callout-note collapse="true"}
+## TRIPOD+AI and PROBAST+AI
+
+Record the decisions and results from this step in the [reporting and appraisal worksheets](a14-reporting.qmd#reporting-worksheets). Use the applicable items for development and evaluation [@collins2024; @moons2025].
+:::
+
+## Further reading
+
+- [@moons2014]
+- [@geersing2012]
+- [@collins2024part1]
+- [@moons2025]
+
+## Check your understanding
+
+1. What would make a high-performing model unsuitable for your setting?
+2. Which pieces of the published equation would you need to validate it?
+
+Continue with [A03. Sample size](a03-sample-size.qmd).
+
+## References
+
+::: {#refs}
+:::

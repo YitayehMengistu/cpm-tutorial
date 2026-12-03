@@ -2,7 +2,7 @@
 
 [Open the course website](https://yitayehmengistu.github.io/cpm-tutorial/)
 
-The course teaches clinical prediction modelling in Stata, R and Python using a simulated pregnancy cohort. Start with A0 to set up the software and data, then use A1 to frame the prediction question. The course homepage includes the roadmap for the later modules.
+The course teaches clinical prediction modelling in Stata, R and Python using a simulated pregnancy cohort. Start with A0 to set up the software and data, then use A1 to frame the prediction question. The full course covers binary and continuous outcomes, with worked results, downloadable scripts and reporting worksheets.
 
 ## Preview locally
 

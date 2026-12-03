@@ -1,0 +1,73 @@
+---
+title: "A14. Reporting and appraisal"
+description: "Turn the course outputs into a transparent report and self-appraise the development and evaluation"
+date-modified: last-modified
+engine: markdown
+---
+
+::: {.callout-note}
+## In one sentence
+
+Turn the course outputs into a transparent report and self-appraise the development and evaluation [@collins2024; @moons2025].
+:::
+
+## Why it matters
+
+TRIPOD+AI guides reporting. PROBAST+AI assesses quality, risk of bias and applicability. TRIPOD-Cluster extends reporting for observations grouped in sites or other clusters [@collins2024; @moons2025; @debray2023].
+
+## Decisions you must make
+
+- State who would use the model and for which decision, describe the synthetic cohort and time zero, record how each outcome and predictor was measured, and explain any missing data before presenting results [@collins2024].
+- Report every stage from sample size and candidate parameters to validation, uncertainty and intended use. Share the fitted equation, preprocessing and executable examples [@collins2024; @bonnett2019].
+- Separate findings on development records, chronological validation and the evaluation of updating. Report site-level variation and describe data access and reproducibility [@collins2024; @debray2023].
+
+::: {.callout-tip}
+## Do
+
+Use the completed module mappings below as a report scaffold and check the wording against the official expanded checklist [@tripodchecklist; @collins2024].
+:::
+
+::: {.callout-warning}
+## Avoid
+
+Base appraisal responses on documented methods and evidence for the intended setting. Use the source paper’s decision framework for the overall domain judgements [@moons2025].
+:::
+
+## Reporting worksheets
+
+- [TRIPOD+AI teaching checklist and module map](../outputs/tripod-ai-course-map.csv)
+- [TRIPOD+AI for Abstracts course map](../outputs/tripod-ai-abstracts-course-map.csv)
+- [PROBAST+AI development and evaluation self-appraisal](../outputs/probast-ai-course-appraisal.csv)
+
+Attach your participant flow, descriptive table, equation, evaluation table, calibration, decision and stability plots. The course provides each item in A4 and A7–A13 [@collins2024; @cpmtutorial2026].
+
+## Write it up
+
+**Methods template.** In a simulated cohort of 10,000 singleton pregnancies, we specified a booking prediction question, used a prespecified regression with training-only preprocessing, and evaluated optimism by bootstrapping. We held out later booking years for temporal evaluation [@cohortreadme2026; @cohortcheck2026; @collins2024].
+
+**Results template.** Fill in the A7 and A9 tables for model fit and corrected performance. Use A10 and A13 for chronological evaluation, subgroup results and updating. For abstracts, include the study objective, target population, data dates, outcome, methods, evaluation sample, estimates with precision, and implications [@collins2024; @debray2023].
+
+::: {.callout-note collapse="true"}
+## TRIPOD+AI and PROBAST+AI
+
+Record the decisions and results from this step in the [reporting and appraisal worksheets](a14-reporting.qmd#reporting-worksheets). Use the applicable items for development and evaluation [@collins2024; @moons2025].
+:::
+
+## Further reading
+
+- [@collins2024]
+- [@tripodchecklist]
+- [@moons2025]
+- [@debray2023]
+
+## Check your understanding
+
+1. Which guidance helps your reporting and which helps appraise bias?
+2. Where should a reader find the full model and its missing-predictor policy?
+
+Continue with [A15. Beyond validation](a15-beyond-validation.qmd).
+
+## References
+
+::: {#refs}
+:::

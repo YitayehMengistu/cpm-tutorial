@@ -1,0 +1,2 @@
+outcome,refits,mean_abs_difference,median_interval_width,threshold,mean_decision_flip_fraction
+preeclampsia,500,0.003862426033380066,0.010499338290017889,0.02,0.0497786

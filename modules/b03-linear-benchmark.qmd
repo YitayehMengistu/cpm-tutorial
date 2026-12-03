@@ -1,0 +1,149 @@
+---
+title: "B03. Linear regression benchmark"
+description: "Fit a prespecified spline model for 2-hour glucose and quantify residual variation"
+date-modified: last-modified
+engine: markdown
+---
+
+::: {.callout-note}
+## In one sentence
+
+Fit a prespecified spline model for 2-hour glucose and quantify residual variation [@harrell2015; @riley2019part1].
+:::
+
+## Why it matters
+
+A linear regression adds weighted basis terms to predict the conditional mean. The residual SD describes the remaining variability on the modelled scale. It contributes to estimating a range for a new measurement [@harrell2015; @riley2025bmj].
+
+## Decisions you must make
+
+- Use the A5 imputation policy and the same type of design as the GDM benchmark. Refit in each development imputation for the complete-input sensitivity analysis and pool the coefficients [@vanbuuren2018; @sisk2023].
+- Inspect residuals against fitted values for mean structure and changing spread. Inspect normal quantiles when the modelling assumption is used for prediction intervals [@harrell2015].
+- Report the regression equation, residual SD and prediction unit. Distinguish an interval for the conditional mean from a prediction interval for a new person [@bonnett2019; @riley2025bmj].
+
+::: {.callout-tip}
+## Do
+
+Save the coefficient covariance and residual degrees of freedom alongside the model. Score new people with the saved preprocessing [@bonnett2019; @hoogland2020].
+:::
+
+::: {.callout-warning}
+## Avoid
+
+Check empirical coverage on later records. If residual spread changes across predicted values or groups, examine whether a common residual SD can support the intended decisions [@riley2025bmj; @vancalster2025].
+:::
+
+## Side-by-side command map
+
+Run these commands from the directory containing `_quarto.yml`. Stata uses the configured course Python environment for the shared validation calculations. R uses native code for the benchmarks, resampling and updating, with the shared comparison engine in A8 and B4 [@courseimplementation; @statapython].
+
+| Task | Stata | R | Python |
+|---|---|---|---|
+| Run the example for 2-hour glucose | `do scripts/b03-linear-benchmark.do ogtt_2h` | `Rscript scripts/b03-linear-benchmark.R ogtt_2h` | `python scripts/b03-linear-benchmark.py --outcome ogtt_2h` |
+
+: Entry points for the same example [@statapython; @rmanual; @pythondocs]
+
+## Code
+
+:::: {.panel-tabset group="language"}
+
+### Stata
+
+```stata
+* Linear regression benchmark
+* Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+* Run from the Quarto project folder. Stata 18/19 with course Python.
+* Timing: seconds for tables, several minutes for resampling or tuning.
+args outcome reps
+do "scripts/cpm-course.do" "b03" "`outcome'" "`reps'"
+```
+
+### R
+
+```r
+# Linear regression benchmark
+# Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+# R 4.5.0 for the core worked examples. Run from the Quarto project folder.
+# Timing: seconds for tables, several minutes for resampling or tuning.
+source("scripts/cpm-course.R")
+arguments <- commandArgs(trailingOnly = TRUE)
+outcome <- if (length(arguments) >= 1L) arguments[1] else NULL
+repetitions <- if (length(arguments) >= 2L) as.integer(arguments[2]) else 500L
+course_run("b03", outcome = outcome, reps = repetitions)
+```
+
+### Python
+
+```python
+"""Linear regression benchmark.
+
+Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+Python 3.12.16. Timing: seconds for tables, minutes for resampling or tuning.
+Run from the Quarto project folder.
+"""
+from cpm_examples import main
+
+if __name__ == "__main__":
+    main("b03")
+```
+
+::::
+
+### Downloads
+
+- [Stata do-file](../scripts/b03-linear-benchmark.do)
+- [R script](../scripts/b03-linear-benchmark.R)
+- [Python script](../scripts/b03-linear-benchmark.py)
+- [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+
+## What you should see
+
+| Records | Parameters | Residual SD | Condition number |
+| ---: | ---: | ---: | ---: |
+| 10,000 | 13 | 1.214 | 11.103 |
+
+: 2-hour glucose worked results [@courseimplementation]
+
+[Download the full table](../outputs/ogtt_2h-apparent.csv). [Coefficients](../outputs/ogtt_2h-coefficients.csv). [MI-pooled coefficients](../outputs/ogtt_2h-pooled.csv). [Portable model with all coefficients and preprocessing](../outputs/ogtt_2h-model.json).
+
+![Residuals plotted against fitted 2-hour glucose with a zero reference](../outputs/ogtt_2h-residuals.svg)
+
+
+## Scenario switches
+
+Compare the residual SD against the spread in the original glucose measurements. [@courseimplementation]
+
+## Troubleshooting
+
+- If the analysis CSV cannot be found, reopen your terminal or statistical editor in the Quarto project directory [@cpmtutorial2026].
+- Check the software versions and package installation in [Set-up](../setup.qmd). For Stata’s bridge, use `python query` to confirm the course environment [@statapython; @cpmtutorial2026].
+- If a fit reports separation or imputation failure, check the training sample, predictor coding and event counts before comparing results [@puhr2017; @vanbuuren2018].
+
+## Write it up
+
+**Methods.** We fitted a regression with prespecified splines for age and BMI. Report the intercept, coefficients, units, basis, residual SD and the construction and coverage of prediction intervals [@collins2024; @harrell2015; @riley2025bmj].
+
+::: {.callout-note collapse="true"}
+## TRIPOD+AI and PROBAST+AI
+
+Record the decisions and results from this step in the [reporting and appraisal worksheets](a14-reporting.qmd#reporting-worksheets). Use the applicable items for development and evaluation [@collins2024; @moons2025].
+:::
+
+## Further reading
+
+- [@riley2019part1]
+- [@harrell2015]
+- [@riley2025bmj]
+- [@bonnett2019]
+
+## Check your understanding
+
+1. Why is the prediction interval for a new person wider than the interval for a mean?
+2. What does a funnel shape in the residual plot suggest?
+
+Continue with [B04. Alternative methods for continuous outcomes](b04-continuous-alternatives.qmd).
+
+## References
+
+::: {#refs}
+:::

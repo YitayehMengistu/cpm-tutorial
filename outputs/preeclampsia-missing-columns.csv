@@ -1,0 +1,11 @@
+predictor,count_missing,percent_missing
+age,0,0.0
+bmi,324,3.2399999999999998
+map,206,2.06
+nulliparous,0,0.0
+prior_pe,0,0.0
+chronic_htn,0,0.0
+ivf,0,0.0
+fpg_booking,868,8.68
+hba1c_booking,2646,26.46
+plgf_mom,5277,52.769999999999996

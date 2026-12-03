@@ -1,0 +1,153 @@
+---
+title: "B04. Alternative methods for continuous outcomes"
+description: "Compare mean and quantile models using development-only tuning and a shared holdout"
+date-modified: last-modified
+engine: markdown
+---
+
+::: {.callout-note}
+## In one sentence
+
+Compare mean and quantile models using development-only tuning and a shared holdout [@collins2024part1; @martin2021].
+:::
+
+## Why it matters
+
+Different estimators answer different questions. A mean regression estimates a conditional average; quantile regression estimates a chosen conditional centile. Compare a quantile using quantile loss and coverage [@koenker1978; @harrell2015].
+
+## Decisions you must make
+
+- Fit ridge, lasso and elastic net for the conditional mean. Compare an additive spline model, a regression forest and boosted regression trees on the same later patients [@harrell2015; @vanderploeg2014].
+- Use the same chronological split and repeat imputation, scaling and any nonlinear basis construction inside the tuning folds. Use RMSE for the mean-model grid [@martin2021; @kapoor2023].
+- For the 90th centile demonstration, evaluate the proportion of observed values below the prediction and the mean pinball loss, giving different penalties to underprediction and overprediction [@koenker1978].
+
+::: {.callout-tip}
+## Do
+
+Report all mean-model results with their selected settings and compare RMSE, MAE, R² and calibration [@vancalster2025; @martin2021].
+:::
+
+::: {.callout-warning}
+## Avoid
+
+For a risk decision, derive a probability from a predictive distribution with checked calibration. A predicted mean or centile alone answers a different question [@riley2025bmj; @vickers2019].
+:::
+
+## Side-by-side command map
+
+Run these commands from the directory containing `_quarto.yml`. Stata uses the configured course Python environment for the shared validation calculations. R uses native code for the benchmarks, resampling and updating, with the shared comparison engine in A8 and B4 [@courseimplementation; @statapython].
+
+| Task | Stata | R | Python |
+|---|---|---|---|
+| Run the example for 2-hour glucose | `do scripts/b04-continuous-alternatives.do ogtt_2h` | `Rscript scripts/b04-continuous-alternatives.R ogtt_2h` | `python scripts/b04-continuous-alternatives.py --outcome ogtt_2h` |
+
+: Entry points for the same example [@sklearnmethods; @statah2o]
+
+## Code
+
+:::: {.panel-tabset group="language"}
+
+### Stata
+
+```stata
+* Alternative methods for continuous outcomes
+* Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+* Run from the Quarto project folder. Stata 18/19 with course Python.
+* Timing: seconds for tables, several minutes for resampling or tuning.
+args outcome reps
+do "scripts/cpm-course.do" "b04" "`outcome'" "`reps'"
+```
+
+### R
+
+```r
+# Alternative methods for continuous outcomes
+# Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+# R 4.5.0 for the core worked examples. Run from the Quarto project folder.
+# Timing: seconds for tables, several minutes for resampling or tuning.
+source("scripts/cpm-course.R")
+arguments <- commandArgs(trailingOnly = TRUE)
+outcome <- if (length(arguments) >= 1L) arguments[1] else NULL
+repetitions <- if (length(arguments) >= 2L) as.integer(arguments[2]) else 500L
+course_run("b04", outcome = outcome, reps = repetitions)
+```
+
+### Python
+
+```python
+"""Alternative methods for continuous outcomes.
+
+Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+Python 3.12.16. Timing: seconds for tables, minutes for resampling or tuning.
+Run from the Quarto project folder.
+"""
+from cpm_examples import main
+
+if __name__ == "__main__":
+    main("b04")
+```
+
+::::
+
+### Downloads
+
+- [Stata do-file](../scripts/b04-continuous-alternatives.do)
+- [R script](../scripts/b04-continuous-alternatives.R)
+- [Python script](../scripts/b04-continuous-alternatives.py)
+- [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+
+## What you should see
+
+| Method | Slope | R² | RMSE | MAE |
+| --- | ---: | ---: | ---: | ---: |
+| prespecified regression | 1.015 | 0.29 | 1.209 | 0.975 |
+| ridge | 1.016 | 0.29 | 1.209 | 0.975 |
+| lasso | 1.018 | 0.29 | 1.209 | 0.975 |
+| elastic net | 1.017 | 0.29 | 1.209 | 0.975 |
+| random forest | 1.034 | 0.27 | 1.226 | 0.989 |
+| gradient boosting | 1.011 | 0.284 | 1.214 | 0.979 |
+| additive spline | 1.017 | 0.29 | 1.209 | 0.975 |
+
+: 2-hour glucose worked results [@courseimplementation]
+
+[Download the full table](../outputs/ogtt_2h-method-comparison.csv). [Ridge tuning stability](../outputs/ogtt_2h-ridge-tuning-stability.csv). [Quantile](../outputs/ogtt_2h-quantile.csv).
+
+
+## Scenario switches
+
+Compare the conditional mean and 90th quantile outputs with their own performance measures. [@courseimplementation]
+
+## Troubleshooting
+
+- If the analysis CSV cannot be found, reopen your terminal or statistical editor in the Quarto project directory [@cpmtutorial2026].
+- Check the software versions and package installation in [Set-up](../setup.qmd). For Stata’s bridge, use `python query` to confirm the course environment [@statapython; @cpmtutorial2026].
+- If a fit reports separation or imputation failure, check the training sample, predictor coding and event counts before comparing results [@puhr2017; @vanbuuren2018].
+
+## Write it up
+
+**Methods.** Prespecify the error function for each target. Record winner settings, refit the full pipeline in each training period and report expected error on the held-out later cohort [@collins2024; @vancalster2025].
+
+::: {.callout-note collapse="true"}
+## TRIPOD+AI and PROBAST+AI
+
+Record the decisions and results from this step in the [reporting and appraisal worksheets](a14-reporting.qmd#reporting-worksheets). Use the applicable items for development and evaluation [@collins2024; @moons2025].
+:::
+
+## Further reading
+
+- [@vanderploeg2014]
+- [@martin2021]
+- [@koenker1978]
+- [@harrell2015]
+
+## Check your understanding
+
+1. Which outcome does median regression estimate?
+2. Where do scaling and regularisation tuning belong?
+
+Continue with [B05. Internal validation for continuous outcomes](b05-continuous-internal-validation.qmd).
+
+## References
+
+::: {#refs}
+:::

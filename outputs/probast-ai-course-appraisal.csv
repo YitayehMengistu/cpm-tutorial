@@ -1,0 +1,35 @@
+phase,item,topic,module,example response,rationale
+Development,1.1,Data source,A0; A1,Yes for teaching,The records were purpose-generated. Clinical applicability remains unassessed.
+Development,1.2,Design,A1; A2,Yes for teaching,A simulated cohort supports the development and temporal demonstrations.
+Development,1.3,Representative selection,A1; A4,Unclear for clinical use,Five fictional hospitals do not establish representativeness.
+Development,2.1,Comparable predictor definitions,A4; A6,Yes for the simulation,Definitions and units are specified in the data dictionary.
+Development,2.2,Consistent preprocessing,A5; A6,Yes,Training-fitted imputation and coding are reapplied to new records.
+Development,2.3,Predictor assessment timing,A1; A4,Yes for the simulation,Booking fields precede outcome assessment.
+Development,2.4,Availability when scoring,A1; A6,Yes for the benchmark,Uses booking-time inputs and a defined policy for missing tests.
+Development,3.1,Outcome appropriateness,A1; B1,Yes for teaching,Outcome labels and the prediction horizon are defined.
+Development,3.2,Consistent outcome assessment,A1; A13,Yes within each definition,The alternate GDM definition is labelled separately.
+Development,3.3,Independent outcome assessment,A1; A6,Yes for the simulation,Later OGTT values define GDM. They are excluded as booking inputs.
+Development,3.4,Prediction interval of time,A1; B1,Yes for teaching,Booking precedes subsequent glucose and pregnancy outcomes.
+Development,4.1,Development size,A3; B1,Yes under stated inputs,Sample size and parameter budgets use explicit assumptions.
+Development,4.2,Predictor treatment,A6,Yes,Continuous age and BMI are fitted with prespecified spline terms.
+Development,4.3,Missingness and censoring,A5,Yes for the example,The imputation policy is carried through validation. Outcomes are complete.
+Development,4.4,Class frequency changes,A8,Not applicable,The observed frequencies are carried through the comparisons.
+Development,4.5,Overfitting,A9; B5,Yes,The workflow estimates optimism by full pipeline refitting.
+Evaluation,1.1,Data source,A0; A1,Yes for teaching,The records were purpose-generated. Clinical applicability remains unassessed.
+Evaluation,1.2,Design,A1; A2,Yes for teaching,A simulated cohort supports the development and temporal demonstrations.
+Evaluation,1.3,Representative selection,A1; A4,Unclear for clinical use,Five fictional hospitals do not establish representativeness.
+Evaluation,2.1,Comparable predictor definitions,A4; A6,Yes for the simulation,Definitions and units are specified in the data dictionary.
+Evaluation,2.2,Consistent preprocessing,A5; A6,Yes,Training-fitted imputation and coding are reapplied to new records.
+Evaluation,2.3,Predictor assessment timing,A1; A4,Yes for the simulation,Booking fields precede outcome assessment.
+Evaluation,2.4,Availability when scoring,A1; A6,Yes for the benchmark,Uses booking-time inputs and a defined policy for missing tests.
+Evaluation,3.1,Outcome appropriateness,A1; B1,Yes for teaching,Outcome labels and the prediction horizon are defined.
+Evaluation,3.2,Consistent outcome assessment,A1; A13,Yes within each definition,The alternate GDM definition is labelled separately.
+Evaluation,3.3,Independent outcome assessment,A1; A6,Yes for the simulation,Later OGTT values define GDM. They are excluded as booking inputs.
+Evaluation,3.4,Prediction interval of time,A1; B1,Yes for teaching,Booking precedes subsequent glucose and pregnancy outcomes.
+Evaluation,4.1,Evaluation approach,A9; A13,Yes for teaching,"Internal, site-held-out and forward temporal results have distinct roles."
+Evaluation,4.2,Evaluation size,A13; B7,Unclear for precise subgroups,Some hospital or ethnicity strata contain few events.
+Evaluation,4.3,Incomplete records,A5; A10,Yes for teaching,The locked model uses its predefined imputer.
+Evaluation,4.4,Evaluation event frequencies,A8; A10,Not applicable,The example maintains the original frequencies.
+Evaluation,4.5,Leakage across splits,A9; A13,Yes,All fitted preprocessing uses designated training data.
+Evaluation,4.6,Refitting under resampling,A9; B5,Yes for the benchmark,The bootstrap learns both the imputer and outcome model anew.
+Evaluation,4.7,Evaluation metrics,A10; B6,Yes for the example,"Performance covers calibration, ranking or error, utility and precision."

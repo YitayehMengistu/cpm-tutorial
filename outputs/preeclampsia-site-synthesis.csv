@@ -1,0 +1,2 @@
+metric,sites,estimate,lower_95,upper_95,tau_squared_working_scale
+auc,5,0.769674024359072,0.7396063129744433,0.7972217106570463,0

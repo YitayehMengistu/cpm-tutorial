@@ -1,0 +1,172 @@
+---
+title: "A06. Predictors and functional form"
+description: "Lock candidate terms, coding and transformations before fitting the benchmark"
+date-modified: last-modified
+engine: markdown
+---
+
+::: {.callout-note}
+## In one sentence
+
+Lock candidate terms, coding and transformations before fitting the benchmark [@efthimiou2024; @heinze2018].
+:::
+
+## Why it matters
+
+A category boundary imposed on age or BMI discards variation. A restricted cubic spline fits a smooth curve with straight tails beyond its outer knots. Save the knots and scaling values along with the coefficients [@royston2006; @harrell2015; @bonnett2019].
+
+## Decisions you must make
+
+- In the GDM benchmark, use age, BMI, fasting glucose, parity, ethnicity, prior GDM, family history and PCOS. In the pre-eclampsia benchmark, use age, BMI, mean arterial pressure, nulliparity, prior pre-eclampsia, chronic hypertension and assisted reproduction [@cohortreadme2026; @giannakou2019; @bartsch2016].
+- Use the 10th, 50th and 90th percentiles for age and BMI knots, fitted within the development sample. Use European as the ethnicity reference and parity zero as the parity reference [@harrell2015; @cohortreadme2026].
+- Count 13 parameters for the GDM benchmark and nine for pre-eclampsia, excluding intercepts. Compare with A3 and record any interactions before fitting [@cohortcheck2026; @riley2020].
+
+::: {.callout-tip}
+## Do
+
+Fit the full prespecified set. Plot partial effects with other predictors held fixed and describe these as relationships in the fitted model [@harrell2015; @efthimiou2024].
+:::
+
+::: {.callout-warning}
+## Avoid
+
+Treat noise variables as a teaching check on selection. If the parameter budget is tight, narrow the candidate set on clinical grounds or reduce dimensions without using the outcome. Repeat any selection inside the resampling loop [@heinze2018; @steyerberg2001].
+:::
+
+## Side-by-side command map
+
+Run these commands from the directory containing `_quarto.yml`. Stata uses the configured course Python environment for the shared validation calculations. R uses native code for the benchmarks, resampling and updating, with the shared comparison engine in A8 and B4 [@courseimplementation; @statapython].
+
+| Task | Stata | R | Python |
+|---|---|---|---|
+| Run the example for GDM (common) | `do scripts/a06-predictors.do gdm` | `Rscript scripts/a06-predictors.R gdm` | `python scripts/a06-predictors.py --outcome gdm` |
+
+: Entry points for the same example [@statapython; @rmanual; @pythondocs]
+
+## Code
+
+:::: {.panel-tabset group="language"}
+
+### Stata
+
+```stata
+* Predictors and functional form
+* Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+* Run from the Quarto project folder. Stata 18/19 with course Python.
+* Timing: seconds for tables, several minutes for resampling or tuning.
+args outcome reps
+do "scripts/cpm-course.do" "a06" "`outcome'" "`reps'"
+```
+
+### R
+
+```r
+# Predictors and functional form
+# Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+# R 4.5.0 for the core worked examples. Run from the Quarto project folder.
+# Timing: seconds for tables, several minutes for resampling or tuning.
+source("scripts/cpm-course.R")
+arguments <- commandArgs(trailingOnly = TRUE)
+outcome <- if (length(arguments) >= 1L) arguments[1] else NULL
+repetitions <- if (length(arguments) >= 2L) as.integer(arguments[2]) else 500L
+course_run("a06", outcome = outcome, reps = repetitions)
+```
+
+### Python
+
+```python
+"""Predictors and functional form.
+
+Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
+Python 3.12.16. Timing: seconds for tables, minutes for resampling or tuning.
+Run from the Quarto project folder.
+"""
+from cpm_examples import main
+
+if __name__ == "__main__":
+    main("a06")
+```
+
+::::
+
+### Downloads
+
+- [Stata do-file](../scripts/a06-predictors.do)
+- [R script](../scripts/a06-predictors.R)
+- [Python script](../scripts/a06-predictors.py)
+- [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+
+## What you should see
+
+:::: {.panel-tabset group="outcome"}
+
+### GDM (common)
+
+| Predictor | Knot 1 | Knot 2 | Knot 3 | Terms |
+| --- | ---: | ---: | ---: | ---: |
+| `age` | 25 | 31 | 37.1 | 2 |
+| `bmi` | 19.2 | 25.3 | 33.3 | 2 |
+
+: GDM (common) worked results [@courseimplementation]
+
+[Download the full table](../outputs/gdm-knots.csv). [Partial effects](../outputs/gdm-partial-effects.csv).
+
+![Change in predicted outcome over BMI with the other booking values fixed](../outputs/gdm-bmi-effect.svg){fig-alt='Change in predicted outcome over BMI with the other booking values fixed'}
+
+
+### Pre-eclampsia (rare)
+
+| Predictor | Knot 1 | Knot 2 | Knot 3 | Terms |
+| --- | ---: | ---: | ---: | ---: |
+| `age` | 25 | 31 | 37.1 | 2 |
+| `bmi` | 19.2 | 25.3 | 33.3 | 2 |
+
+: Pre-eclampsia (rare) worked results [@courseimplementation]
+
+[Download the full table](../outputs/preeclampsia-knots.csv). [Partial effects](../outputs/preeclampsia-partial-effects.csv).
+
+![Change in predicted outcome over BMI with the other booking values fixed](../outputs/preeclampsia-bmi-effect.svg){fig-alt='Change in predicted outcome over BMI with the other booking values fixed'}
+
+
+::::
+
+## Scenario switches
+
+Check that the saved age and BMI knots are in the units used to record the original predictors. [@courseimplementation]
+
+Use `preeclampsia` as the outcome argument in the Stata and R command map, or `--outcome preeclampsia` in `scripts/a06-predictors.py` [@courseimplementation].
+
+## Troubleshooting
+
+- If the analysis CSV cannot be found, reopen your terminal or statistical editor in the Quarto project directory [@cpmtutorial2026].
+- Check the software versions and package installation in [Set-up](../setup.qmd). For Stata’s bridge, use `python query` to confirm the course environment [@statapython; @cpmtutorial2026].
+- If a fit reports separation or imputation failure, check the training sample, predictor coding and event counts before comparing results [@puhr2017; @vanbuuren2018].
+
+## Write it up
+
+**Methods.** We fitted continuous age and BMI with restricted cubic splines, recording knots in original units and standardisation constants in the model file. We report each categorical reference and the parameter count [@harrell2015; @collins2024].
+
+::: {.callout-note collapse="true"}
+## TRIPOD+AI and PROBAST+AI
+
+Record the decisions and results from this step in the [reporting and appraisal worksheets](a14-reporting.qmd#reporting-worksheets). Use the applicable items for development and evaluation [@collins2024; @moons2025].
+:::
+
+## Further reading
+
+- [@harrell2015]
+- [@royston2006]
+- [@heinze2018]
+- [@riley2020]
+
+## Check your understanding
+
+1. How many parameters does a four-level category add?
+2. What needs to be carried forward to reproduce the BMI curve in another dataset?
+
+Continue with [A07. Logistic regression benchmark](a07-logistic-benchmark.qmd).
+
+## References
+
+::: {#refs}
+:::

@@ -1,0 +1,63 @@
+---
+title: "B08. Reporting and appraisal for continuous outcomes"
+description: "Report the continuous target, conditional mean, residual variation and predictive uncertainty"
+date-modified: last-modified
+engine: markdown
+---
+
+::: {.callout-note}
+## In one sentence
+
+Report the continuous target, conditional mean, residual variation and predictive uncertainty [@collins2024; @moons2025].
+:::
+
+## Why it matters
+
+Reporting on the original clinical scale allows readers to assess whether the error and uncertainty are acceptable for the decision. The published formula must include any steps needed to reproduce that scale [@bonnett2019; @riley2025bmj].
+
+## Decisions you must make
+
+- Reuse the [A14 checklists](a14-reporting.qmd), with 2-hour glucose and its units as the primary outcome [@collins2024; @moons2025].
+- Describe transformations, their estimation and any back-transformation. Report how residual variance and prediction intervals were calculated [@duan1983; @harrell2015; @collins2024].
+- Give the full equation and evaluation results for point predictions and interval coverage. If an action depends on a glucose cut-off, state how the distribution was translated into an exceedance probability [@bonnett2019; @vancalster2025; @riley2025bmj].
+
+::: {.callout-tip}
+## Do
+
+Include the observed-versus-predicted calibration plot, error estimates, subgroups and uncertainty. Document data and code locations [@collins2024; @vancalster2025].
+:::
+
+::: {.callout-warning}
+## Avoid
+
+Specify whether the reported interval describes an average prediction or an individual future observation [@riley2025bmj].
+:::
+
+## Write it up
+
+**Methods.** We predicted 2-hour OGTT glucose in mmol/L using a prespecified regression with spline terms and a development-fitted imputer. Report the residual SD and interval calculation [@cohortreadme2026; @collins2024].
+
+**Results.** Copy the temporal RMSE and MAE with intervals, the calibration slope, and the observed coverage and width of the individual prediction intervals from B6. State which estimates apply to the locked model and which to the update [@vancalster2025; @riley2024part2].
+
+::: {.callout-note collapse="true"}
+## TRIPOD+AI and PROBAST+AI
+
+Record the decisions and results from this step in the [reporting and appraisal worksheets](a14-reporting.qmd#reporting-worksheets). Use the applicable items for development and evaluation [@collins2024; @moons2025].
+:::
+
+## Further reading
+
+- [@collins2024]
+- [@moons2025]
+- [@archer2021]
+- [@riley2025bmj]
+
+## Check your understanding
+
+1. Which extra details are necessary for predicting an individual glucose value?
+2. Where do you report any back-transformation and prediction interval coverage?
+
+## References
+
+::: {#refs}
+:::
