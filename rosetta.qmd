@@ -1,0 +1,55 @@
+---
+title: "Stata, R and Python command comparison"
+description: "Equivalent commands arranged by step"
+---
+
+Each row gives the main command for the same task in three languages [@cpmtutorial2026]. The [complete A0 scripts](modules/a00-setup.qmd#downloads) include the checks and file outputs [@cpmtutorial2026].
+
+::: {.columns}
+::: {.column width="33.3%"}
+### Stata
+
+**A0.1** `import delimited`
+
+**A0.2** `count if gdm == 1`
+
+**A0.3** `misstable summarize`
+
+**A0.4** `display c(stata_version)`
+
+[@stataimport; @statamanuals]
+:::
+
+::: {.column width="33.3%"}
+### R
+
+**A0.1** `read.csv()`
+
+**A0.2** `sum(d$gdm)`
+
+**A0.3** `colSums(is.na(d))`
+
+**A0.4** `sessionInfo()`
+
+[@rmanual; @rreadtable]
+:::
+
+::: {.column width="33.3%"}
+### Python
+
+**A0.1** `pd.read_csv()`
+
+**A0.2** `d["gdm"].sum()`
+
+**A0.3** `d.isna().sum()`
+
+**A0.4** `sys.version`
+
+[@pandas; @pythondocs]
+:::
+:::
+
+## References
+
+::: {#refs}
+:::

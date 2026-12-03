@@ -1,0 +1,181 @@
+---
+title: "Install software"
+description: "Set up Stata, R, Python, Quarto and Git for the tutorial"
+engine: markdown
+---
+
+Install Quarto and Git to build and publish the site. Install the statistical software for the language tabs you plan to run locally [@cpmtutorial2026; @quartogetstarted; @quartopages].
+
+## Install the programs
+
+| Program | What to install and open |
+|---|---|
+| Stata | Install and activate Stata 18 or 19 using your institution's licence or your own. Open Stata and its **Do-file Editor** to edit `.do` scripts. Use Stata 19 for the built-in `h2oml` examples [@statainstall; @statamanuals; @statah2o]. |
+| R | Install R 4.4 or later from CRAN. Install RStudio Desktop or Positron for a window to edit scripts and a console to run them [@rcran; @rstudioide; @positronide]. |
+| Python | Install Anaconda Distribution. Open Anaconda PowerShell Prompt on Windows or a terminal on macOS or Linux. Create the `cpm` environment with Python 3.12 below. Use JupyterLab or VS Code to edit Python code [@anaconda; @condaenv; @jupyterlab; @vscodepython; @pmsampsizepy]. |
+| Quarto | Install the Quarto CLI for your operating system. Open a new terminal and run `quarto --version` to confirm that the command is available [@quartogetstarted]. |
+| Git and GitHub | Install Git and, if you prefer a graphical interface, GitHub Desktop where supported. Use `git --version` in a terminal to confirm Git. Sign in to GitHub to publish your own site [@gitbook; @githubdesktop; @quartopages]. |
+
+: Tools for following the tutorial
+
+A **script** is a file of instructions you can run again. An **editor** is where you write those instructions. A **console** is where you enter a command in the language and read its output [@statamanuals; @rmanual; @pythondocs].
+
+| Language | Run one line | Run a whole file |
+|---|---|---|
+| Stata | Type a command in the **Command** window and press Enter. Read its output in **Results** [@statamanuals]. | Open a `.do` file in the **Do-file Editor** and click **Do** [@statamanuals]. |
+| R | Type a command in the **Console** and press Enter [@rmanual; @rstudioide]. | Open a `.R` file in the editor and click **Source** in RStudio, or run `source("scripts/a00-setup.R")` in the Console [@rmanual; @rstudioide; @positronide]. |
+| Python | Run `python` in your activated terminal, type a command at `>>>` and use `exit()` when finished. In JupyterLab, create a code cell and run it with Shift+Enter [@pythondocs; @jupyterlab]. | From the terminal, run `python scripts/a00-setup.py`. In VS Code, select the `cpm` interpreter first [@pythondocs; @vscodepython]. |
+
+: Where to enter and run code
+
+## Install Part A packages
+
+A **package** adds commands or functions to the software. The A0 import uses Stata and R built-ins and Python's pandas. The blocks below also cover the tools for later Part A modules [@statamanuals; @rreadtable; @pandas; @cpmtutorial2026].
+
+:::: {.panel-tabset group="language"}
+
+### Stata
+
+Paste the block into a new do-file and click **Do**. It uses `which` to look for each command and installs the matching SSC package if needed. SSC is the archive used by Stata's `ssc install` command [@statassc; @statasoftware; @statapmsampsize; @statapmvalsampsize; @statafirth; @statalassopack; @statapystacked; @statasomersd; @statapmcalplot]. The Stata decision curve package is published on its author's GitHub repository [@statadca].
+
+```stata
+* Check the SSC packages used for the binary-outcome modules.
+foreach command in table1_mc mdesc pmsampsize pmvalsampsize rcsgen ///
+        firthlogit pystacked somersd pmcalplot {
+    capture which `command'
+    if _rc {
+        ssc install `command'
+    }
+    which `command'
+}
+
+* lassopack includes lasso2, which we can use to check the installation.
+capture which lasso2
+if _rc {
+    ssc install lassopack
+}
+which lasso2
+
+* The Stata decision curve package is distributed by its author on GitHub.
+capture which dca
+if _rc {
+    net install dca, from("https://raw.githubusercontent.com/ddsjoberg/dca.stata/master/")
+}
+which dca
+
+* Install the two Stata Journal packages by their publication IDs.
+capture which bsvalidation
+if _rc {
+    net install st0644, from("https://www.stata-journal.com/software/sj21-2")
+}
+capture which nomolog
+if _rc {
+    net install st0391, from("https://www.stata-journal.com/software/sj15-2")
+}
+which bsvalidation
+which nomolog
+
+* Display session and package versions.
+display "Stata " c(stata_version) " on " c(os)
+ado dir
+ado describe pmsampsize
+display "Stata package check finished."
+```
+
+If a Stata Journal package fails to download, run `search bsvalidation, all` or `search nomolog, all`. In the Viewer, find `st0644` or `st0391` respectively and open its installation link [@statafind; @statabsvalidation; @statanomolog; @fernandezfelix2021; @zlotnik2015].
+
+- **VERIFY** the Stata distribution routes for `pmstabilityss` and `pmintval`. For individual-level precision, consult the authors' R implementation. For internal validation and stability, use the manual `bsample` workflow or R's `pminternal` [@ensorpmstability; @pminternal; @statamanuals].
+- Stata 19 supplies `h2oml rfbinclass`, `h2oml gbbinclass` and `h2omlgraph shapvalues`. With Stata 18, use the Python or R methods for those examples [@statah2o; @pypi].
+- To use `pystacked`, run `python query` inside Stata and point `python set exec` to the Python executable from your activated `cpm` environment. Run `python -c "import sys; print(sys.executable)"` in the terminal to find that executable [@statapystacked; @statapython; @pythondocs].
+
+### R
+
+Paste the block into the R Console. It looks up installed namespaces, which are the packages R can load, and installs the missing packages from CRAN. The first list covers the main course tools and the Quarto authoring packages. Set `include_alternatives` to `TRUE` to add the alternatives in the software registry [@rcran; @rmanual; @cpmtutorial2026].
+
+```r
+# Main course packages and tools for rendering Quarto pages.
+packages <- c(
+  "knitr", "rmarkdown", "reticulate", "Statamarkdown", "renv",
+  "readr", "dplyr", "janitor", "gtsummary", "naniar",
+  "pmsampsize", "pmvalsampsize", "pmsims", "mice",
+  "rms", "mfp", "logistf", "glmnet", "ranger", "xgboost",
+  "pminternal", "pROC", "CalibrationCurves", "pmcalibration",
+  "DescTools", "dcurves", "predRupdate", "metamisc"
+)
+
+# Choose TRUE if you want to follow all optional package examples.
+include_alternatives <- FALSE
+if (include_alternatives) {
+  alternatives <- c(
+    "data.table", "tableone", "missRanger", "jomo", "brglm2",
+    "lightgbm", "tidymodels", "mlr3", "caret", "SuperLearner",
+    "stacks", "shapviz", "kernelshap", "DALEX", "DynNom", "shiny"
+  )
+  packages <- c(packages, alternatives)
+}
+
+# Install only packages that the current R session cannot load.
+installed <- vapply(packages, requireNamespace, logical(1), quietly = TRUE)
+if (any(!installed)) {
+  install.packages(packages[!installed], repos = "https://cloud.r-project.org")
+}
+
+# Print the version of each package and record the R session.
+versions <- vapply(packages, function(package) {
+  as.character(packageVersion(package))
+}, character(1))
+print(versions)
+sessionInfo()
+cat("R package check finished.\n")
+```
+
+The CRAN catalogue lists `pmsims`. Use `dcurves` for decision curves and consult the CRAN archive if you need to reproduce older work that used `rmda` [@pmsims; @dcurvesr; @rmdaarchive]. For a project-specific R package record, run `renv::init()` in the project once, then `renv::snapshot()` after adding or changing dependencies [@renv].
+
+### Python
+
+A Conda **environment** keeps the Python version and packages for this course together. Use Python 3.12 because the Python version of `pmsampsize` requires 3.12 or later. Run the first line once to create the environment and activate it each time you open a new terminal [@condaenv; @pmsampsizepy].
+
+```bash
+conda create --name cpm python=3.12 pip
+conda activate cpm
+python -m pip install numpy pandas matplotlib statsmodels patsy scikit-learn pmsampsize dcurves jupyterlab ipykernel
+python -m pip check
+python -m ipykernel install --user --name cpm --display-name "Python (cpm)"
+python --version
+python -m pip list
+```
+
+Pip uses packages already installed when their versions satisfy the requirements. For later examples that use optional tools, add the packages from the same activated environment with `python -m pip install polars tableone missingno miceforest xgboost lightgbm catboost streamlit gradio`, then repeat `python -m pip check` [@pipdocs; @pypi; @condaenv].
+
+- Launch `jupyter lab` from the project terminal and select **Python (cpm)** as the kernel, the process that runs the notebook code [@jupyterlab; @ipykernel].
+- Use Stata or R for Firth logistic regression. The published `firthlogist` package supports Python versions below 3.11, outside the course environment [@firthlogistpy; @statafirth; @logistf].
+- Use Stata or R's `pmvalsampsize` to calculate an external validation sample size [@statapmvalsampsize; @pmvalsampsizer].
+- For a record of the environment, run `conda env export --name cpm > environment.yml` from the project terminal. Review the generated file before sharing it, and remove the machine-specific `prefix` line if present [@condaenv].
+
+::::
+
+## Check Quarto and local execution
+
+Open a terminal in the project folder and use `quarto check` to see which execution tools Quarto can find. Then return to [A0. Set-up](modules/a00-setup.qmd) for the import checks and publication steps [@quartocheck; @cpmtutorial2026].
+
+For later modules with executable code, set `engine: knitr` in the page front matter. Use R chunks for R, reticulate for Python and Statamarkdown for Stata. Begin with an R set-up chunk like this on a computer with licensed Stata [@quartor; @reticulate; @statamarkdown].
+
+````markdown
+```{r}
+#| include: false
+# Register the Stata chunk engine and select the course Python environment.
+library(Statamarkdown)
+reticulate::use_condaenv("cpm", required = TRUE)
+```
+````
+
+Use `collectcode=TRUE` in the first Stata chunk when later chunks need its data-loading commands. Statamarkdown replays those commands for the later batch jobs. An example opening fence is `{stata load-data, collectcode=TRUE}` [@statamarkdown]. With no Stata installation, display the Stata code in a plain `stata` fence. If you have an actual Stata log, add the output with its version and run date [@quartohtml; @statamarkdown; @cpmtutorial2026].
+
+Use nbstata for a Stata-only Jupyter notebook if you prefer that workflow. Its PyPI package is `nbstata` [@nbstata]. Use the mixed-language knitr route for the tutorial website [@quartor; @reticulate; @statamarkdown].
+
+Give the language tabsets the same `group="language"` and the same tab headings. In the tested Quarto version, built-in tabsets remember the selected language across pages in the same browser. Use `group="outcome"` for the two worked outcomes [@quartohtml; @quartotabsource].
+
+## References
+
+::: {#refs}
+:::

@@ -1,0 +1,78 @@
+project:
+  type: website
+  output-dir: _site
+  execute-dir: project
+  render:
+    - "*.qmd"
+    - "modules/*.qmd"
+  resources:
+    - "data/*"
+    - "scripts/*"
+    - "outputs/*.csv"
+    - CITATION.cff
+    - references.bib
+
+website:
+  title: "Clinical Prediction Models"
+  description: "A practical tutorial for clinicians using Stata, R and Python"
+  site-url: https://yitayehmengistu.github.io/cpm-tutorial/
+  repo-url: https://github.com/YitayehMengistu/cpm-tutorial
+  repo-branch: main
+  repo-actions: [edit]
+  search: true
+  navbar:
+    left:
+      - href: index.qmd
+        text: Home
+      - href: modules/a00-setup.qmd
+        text: Start
+      - href: data.qmd
+        text: Teaching data
+    right:
+      - href: https://yitayehmengistu.github.io/prognosis-methods-hub-site/
+        text: Prognosis Methods Hub
+  sidebar:
+    style: docked
+    contents:
+      - section: Start here
+        contents:
+          - href: index.qmd
+            text: Course overview
+          - href: setup.qmd
+            text: Install software
+          - href: modules/a00-setup.qmd
+            text: "A0. Set-up"
+      - section: "Part A · Binary outcomes"
+        contents:
+          - href: index.qmd#part-a-binary-outcomes
+            text: Part A roadmap
+          - href: modules/a01-framing.qmd
+            text: "A1. Problem identification and framing"
+      - section: "Part B · Continuous outcome"
+        contents:
+          - href: index.qmd#part-b-continuous-outcome
+            text: Part B roadmap
+      - section: Reference
+        contents:
+          - rosetta.qmd
+          - data.qmd
+          - glossary.qmd
+          - references.qmd
+
+execute:
+  freeze: auto
+
+bibliography: references.bib
+csl: vancouver.csl
+lang: en-GB
+
+format:
+  html:
+    theme:
+      light: cosmo
+      dark: darkly
+    toc: true
+    code-copy: true
+    code-overflow: wrap
+    link-citations: true
+    citations-hover: true

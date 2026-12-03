@@ -1,0 +1,120 @@
+---
+title: "Simulated pregnancy cohort"
+description: "Files, variable dictionary and data-generating mechanisms for the teaching cohort"
+---
+
+The cohort contains 10,000 fictional singleton pregnancies booked before 16 weeks at five simulated hospitals from 2018 to 2024. It was generated with seed 2026 for teaching clinical prediction in Stata, R and Python [@cohortreadme2026; @cohortgenerator2026]. The results describe this simulation and are suitable for testing analytical code and illustrating prediction methods [@cohortreadme2026; @morris2019].
+
+| Outcome | Timing and definition in the simulation | Summary |
+|---|---|---:|
+| `gdm` | Gestational diabetes (GDM) from a 75 g oral glucose tolerance test (OGTT) at 24–28 weeks. One or more values meet the IADPSG thresholds of 5.1 (fasting), 10.0 (1 hour) or 8.5 (2 hours) mmol/L [@metzger2010]. | 1,658 (16.58%) |
+| `gdm_adips2025` | Alternative GDM label from the same three values, using thresholds of 5.3, 10.6 or 9.0 mmol/L [@sweeting2025]. | 845 (8.45%) |
+| `preeclampsia` | Binary outcome simulated from a logistic model of pregnancy risk [@cohortgenerator2026]. | 285 (2.85%) |
+| `ogtt_2h` | Continuous 2-hour OGTT glucose, in mmol/L, for Part B [@cohortreadme2026]. | Mean 6.22 (SD 1.45) |
+
+: Outcome definitions and summaries for the attached cohort [@cohortcheck2026]
+
+## Files
+
+| File | Use |
+|---|---|
+| [cpm_pregnancy_cohort.csv](data/cpm_pregnancy_cohort.csv) | Analysis file with observed values and missing data. Use this file for model development and evaluation exercises. |
+| [cpm_pregnancy_cohort_truth.csv](data/cpm_pregnancy_cohort_truth.csv) | Values before missingness and the simulated true risks for GDM and pre-eclampsia. Use for comparisons after fitting. |
+| [README.md](data/README.md) | Supplied data dictionary, simulation notes and clinical references. |
+| [simulate_cohort.py](data/simulate_cohort.py) | Python generator. It writes CSVs into `data/` when run in this project layout. |
+| [check_cohort.py](data/check_cohort.py) | Python spot checks for prevalence, missingness, crude associations and simulated risks. |
+
+: Download the source files [@cohortreadme2026; @cohortgenerator2026]
+
+Use [A0. Set-up](modules/a00-setup.qmd) to load and check the cohort in your preferred language. The generator is available for reproducibility. Work from the supplied CSVs for the exercises [@cohortreadme2026; @cohortcheck2026].
+
+## Variables
+
+**Time zero** is the booking visit, when the hypothetical prediction would be made. For a model used at booking, restrict candidates to data available by that visit. The OGTT columns and the GDM outcome are measured later [@cohortreadme2026; @moons2025].
+
+| Variable | Description | Values | Missing |
+|---|---|---|---|
+| `id` | Woman identifier | 1–10,000 | 0% |
+| `site` | Hospital | 1–5 (case-mix differs by site) | 0% |
+| `booking_year` | Year of booking visit | 2018–2024 | 0% |
+| `age` | Maternal age (years) | 16–47 | 0% |
+| `ethnicity` | Ethnic group | European 62.4%, South Asian 19.9%, East Asian 15.2%, Pacific 2.5% (deliberately sparse) | 0% |
+| `parity` | Previous births | 0 = none (44.6%), 1 = one, 2 = two or more | 0% |
+| `bmi` | Booking BMI (kg/m²) | 16.0–59.7; 21.1% ≥ 30 before imposing missingness | 3.2% (completely at random) |
+| `family_hx_dm` | First-degree relative with diabetes | 0/1 (20.1%) | 0% |
+| `prior_gdm` | GDM in a previous pregnancy (parous women only) | 0/1 (10.2% of parous) | 0% |
+| `prior_pe` | Pre-eclampsia in a previous pregnancy (parous women only) | 0/1 (3.6% of parous) | 0% |
+| `pcos_pmos` | Simulated indicator for polycystic ovary syndrome (PCOS) | 0/1 (9.1%) | 0% |
+| `ivf` | Conception by assisted reproduction | 0/1 (4.5%) | 0% |
+| `smoking` | Smoking at booking | 0/1 (7.4%) | 3.6% (completely at random) |
+| `chronic_htn` | Chronic hypertension | 0/1 (1.3%) | 0% |
+| `sbp`, `dbp` | Booking blood pressure (mmHg). Derive mean arterial pressure as `dbp + (sbp - dbp)/3` | integers | 2.1% (completely at random) |
+| `fpg_booking` | Fasting plasma glucose at booking (mmol/L) | 3.4–5.9 | 8.7% (depends on site and generated BMI) |
+| `hba1c_booking` | HbA1c at booking (mmol/mol) | 22–47 | 26.5% (measured selectively using generated risk factors) |
+| `plgf_mom` | Placental growth factor at 11–13 weeks, multiple of the median | 0.27–3.45 | 52.8% (available only at sites 1–3 from 2020) |
+| `noise1`, `noise2` | Pure noise: no true relation with any outcome | continuous; 0/1 | 0% |
+| `ogtt_fasting`, `ogtt_1h`, `ogtt_2h` | 75 g OGTT glucose at 24–28 weeks (mmol/L). **After time zero** | continuous | 0% |
+| `gdm` | **Outcome.** GDM by IADPSG/ADIPS 2014 criteria: fasting ≥ 5.1, 1 h ≥ 10.0 or 2 h ≥ 8.5 mmol/L | 0/1 (16.58%) | 0% |
+| `gdm_adips2025` | **Outcome (alternative definition).** GDM by ADIPS 2025 criteria: fasting ≥ 5.3, 1 h ≥ 10.6 or 2 h ≥ 9.0 mmol/L | 0/1 (8.45%) | 0% |
+| `preeclampsia` | **Outcome.** Pre-eclampsia | 0/1 (2.85%) | 0% |
+
+: Analysis file dictionary. Percentages missing refer to the 10,000 analysis records [@cohortreadme2026; @cohortcheck2026].
+
+## How the outcomes were generated
+
+**GDM.** The generator builds a glycaemic score from age, a bent log-BMI curve with an added slope above BMI 30, ethnicity, family history, prior GDM, PCOS, parity, booking fasting glucose, HbA1c, site and calendar year. It simulates the later OGTT measurements with noise and applies the study thresholds after rounding to one decimal place. The truth file estimates each woman's conditional probability of meeting the original thresholds using 2,000 simulated OGTT draws [@cohortgenerator2026; @metzger2010].
+
+**Pre-eclampsia.** The generator uses a logistic equation, which converts a score on the log-odds scale to a probability. The intercept is −4.62. It adds 1.15 for nulliparity, 2.35 for previous pre-eclampsia, 0.85 for chronic hypertension, 0.55 for assisted reproduction, −0.40 for smoking, 0.30 for PCOS and 0.35 for later GDM. It adds 0.069 per mmHg of mean arterial pressure above 85, 0.033 per kg/m² of BMI above 25 and 0.09 per year of age above 35. It also adds −1.30 times the natural log of placental growth factor in multiples of the median (PlGF MoM), plus ethnicity and hospital effects. The ethnicity coefficients are 0.20 for South Asian, −0.15 for East Asian and 0.40 for Pacific, with European as the reference [@cohortgenerator2026].
+
+In this sample, the area under the receiver operating characteristic curve (AUROC) for the supplied true risks was 0.862 for GDM and 0.786 for pre-eclampsia. These are empirical benchmarks. The pre-eclampsia truth uses complete inputs and the later GDM diagnosis, so its AUROC describes a benchmark with access to information beyond booking [@cohortgenerator2026; @cohortcheck2026].
+
+### Comparison with published data
+
+| Feature | Simulated cohort | Published context |
+|---|---:|---|
+| GDM by calendar year | 14.7% in 2018, 18.9% in 2024 | Australian Institute of Health and Welfare maternity and diabetes reporting [@aihw_mothers_babies; @aihw_diabetes_facts] |
+| GDM by age | 9.1% at 24 years or younger, 31.4% at 40–47 years | Australian GDM rates by maternal age [@aihw_diabetes_facts] |
+| Crude GDM risk ratio, BMI ≥30 vs 18.5–24.9 kg/m² | 4.28 | Evidence synthesis on BMI and other GDM risk factors [@giannakou2019] |
+| Pre-eclampsia, prior pre-eclampsia | Crude risk ratio 6.64 | Pooled risk ratio 8.4 [@bartsch2016] |
+| Pre-eclampsia, chronic hypertension | Crude risk ratio 5.99 | Pooled risk ratio 5.1 [@bartsch2016] |
+| Pre-eclampsia, BMI >30 kg/m² | Crude risk ratio 3.08 | Pooled risk ratio 2.8 [@bartsch2016] |
+| Pre-eclampsia, assisted reproduction | Crude risk ratio 1.85 | Pooled risk ratio 1.8 [@bartsch2016] |
+| Pre-eclampsia, nulliparity | Crude risk ratio 1.89 | Pooled risk ratio 2.1 [@bartsch2016] |
+| Pre-eclampsia, smoking | Crude risk ratio 0.79 | Summary risk ratio 0.67 [@wei2015] |
+
+: Illustrative checks against clinical references. The simulation's risk ratios come from the supplied checker [@cohortcheck2026].
+
+## Features used in later exercises
+
+| Feature | What it lets you investigate |
+|---|---|
+| `ogtt_fasting`, `ogtt_1h` and `ogtt_2h` | Keep the parts of the GDM definition separate from booking predictors. |
+| `gdm` in the pre-eclampsia generator | Examine why a diagnosis made after the prediction time introduces leakage, meaning information from the future reaches the model. |
+| `smoking` | Distinguish a predictive association from a causal effect. |
+| `fpg_booking` and `hba1c_booking` | Handle selective missingness. Both mechanisms use generated BMI, which is itself missing for some people in the analysis file. |
+| `plgf_mom` | Examine predictor availability. Results are supplied for sites 1–3 from 2020. This subset contains 4,723 records and 121 pre-eclampsia events. For any booking model, check that the result is available by the actual prediction time. |
+| `bmi` and `age` | Study non-linear effects using splines, smooth functions that join several pieces. |
+| `ethnicity` | Explore precision in smaller subgroups, including the Pacific category (2.5%). |
+| `noise1` and `noise2` | Examine selection of predictors with no true effect. |
+| `gdm` and `gdm_adips2025` | Compare outcome definitions and recheck calibration. |
+| `site` and `booking_year` | Evaluate how performance changes across sites or time. |
+
+: Features deliberately built into the cohort [@cohortreadme2026; @cohortgenerator2026; @moons2025; @collins2024part1]
+
+| Booking period | Records | GDM events | Pre-eclampsia events |
+|---|---:|---:|---:|
+| 2018–2022 | 7,108 | 1,118 | 198 |
+| 2023–2024 | 2,892 | 540 | 87 |
+
+: Candidate time split for the validation exercise [@cohortreadme2026; @cohortcheck2026]
+
+The source README gives illustrative sample size calculations for GDM with 20 candidate parameters and pre-eclampsia with 15. A3 will reproduce the calculations using stated assumptions about expected performance, prevalence and model complexity [@cohortreadme2026; @riley2020].
+
+## Reproduce and cite the simulation
+
+Find the simulation code, original README and version metadata in the [files above](#files) and [CITATION.cff](CITATION.cff). Use the seed and package versions associated with the archived release when reproducing it [@cohortgenerator2026; @morris2019; @cff].
+
+## References
+
+::: {#refs}
+:::

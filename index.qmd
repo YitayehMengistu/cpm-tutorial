@@ -1,0 +1,61 @@
+---
+title: "Clinical Prediction Models"
+description: "A practical course for clinicians using Stata, R and Python"
+---
+
+A clinical prediction model uses information available at a specified time to estimate an individual's chance of an outcome [@efthimiou2024]. This course follows that process from the decision the model would support to reporting and evaluation [@efthimiou2024; @collins2024part1].
+
+Start with [A0. Set-up](modules/a00-setup.qmd). Choose Stata, R or Python, follow the same numbered steps, and compare your output with the worked example [@cpmtutorial2026].
+
+The [teaching cohort](data.qmd) represents 10,000 fictional pregnancies across five hospitals [@cohortreadme2026]. Use the results for learning and software checks [@cohortreadme2026].
+
+The roadmap links to each available lesson. [A1. Problem identification and framing](modules/a01-framing.qmd) includes a worksheet with worked examples for both outcomes [@cpmtutorial2026].
+
+## Part A. Binary outcomes {#part-a-binary-outcomes}
+
+A binary outcome has two recorded values, such as 1 for an event and 0 for no event [@efthimiou2024]. Part A uses gestational diabetes and pre-eclampsia [@cohortreadme2026].
+
+| Module | What you will produce |
+|---|---|
+| [A0. Set-up](modules/a00-setup.qmd) | Working software, a site preview and checks on the teaching data |
+| [A1. Problem identification and framing](modules/a01-framing.qmd) | A one-page prediction question and intended decision |
+| A2. Existing models, protocol and registration | A develop, validate or update decision and a protocol outline |
+| A3. Sample size | Minimum sample size and events, plus a parameter budget |
+| A4. Data preparation and exploration | A cohort summary, data checks and distributions |
+| A5. Missing data | A description of missingness and an imputation plan |
+| A6. Predictors and functional form | Pre-specified predictors, coding and parameter count |
+| A7. Logistic regression benchmark | A fitted model and its complete equation |
+| A8. Alternative modelling methods | A comparison of penalised regression and tree-based methods |
+| A9. Internal validation | Estimates of optimism and an internal–external validation across sites |
+| A10. Performance assessment | Measures of discrimination, calibration and clinical utility |
+| A11. Stability and uncertainty | Stability plots and uncertainty in individual estimates |
+| A12. Presenting the model | The complete equation and a worked example |
+| A13. External validation and updating | A validation plan and a worked model update |
+| A14. Reporting and appraisal | TRIPOD+AI and PROBAST+AI templates |
+| A15. Beyond validation | An overview of impact evaluation and monitoring |
+
+: Part A roadmap [@cpmtutorial2026]
+
+## Part B. Continuous outcome {#part-b-continuous-outcome}
+
+Part B uses the glucose measurement at two hours in mmol/L [@cohortreadme2026].
+
+| Module | Topic |
+|---|---|
+| B1 | Framing and sample size |
+| B2 | Outcome distribution and preparation |
+| B3 | Linear regression with splines |
+| B4 | Alternative modelling methods |
+| B5 | Internal validation |
+| B6 | Performance assessment |
+| B7 | External validation and updating |
+| B8 | Reporting and appraisal |
+
+: Part B roadmap [@cpmtutorial2026]
+
+For related guidance, use the [Prognosis Methods Hub](https://yitayehmengistu.github.io/prognosis-methods-hub-site/) and the [Prognosis Research Group guidance](https://www.prognosisresearch.com/guidance) [@prognosishub; @prognosisguidance].
+
+## References
+
+::: {#refs}
+:::

@@ -1,0 +1,23 @@
+---
+title: "Glossary"
+---
+
+| Term | Meaning in this course |
+|---|---|
+| Outcome | The event or measurement the model estimates [@efthimiou2024]. |
+| Predictor | Information supplied to the model to estimate the outcome [@efthimiou2024]. |
+| Time zero | The time when the prediction is made and predictors must be available [@efthimiou2024; @moons2025]. |
+| Prediction horizon | The period over which the model estimates the outcome [@efthimiou2024]. |
+| Calibration | How closely predicted probabilities agree with observed outcome frequencies [@collins2024part1]. |
+| Discrimination | How well predicted risks distinguish people who do and do not have the outcome [@collins2024part1]. |
+| Internal validation | Estimation of model performance using resampling within the development data [@collins2024part1]. |
+| External validation | Assessment of a specified model using data outside the data used for development [@collins2024part1]. |
+| Working directory | The folder a program uses to resolve relative file paths [@rgetwd; @pythonpathlib]. |
+| Git commit | A recorded set of changes in the project history [@gitbook]. |
+
+: Terms introduced in the first modules [@cpmtutorial2026]
+
+## References
+
+::: {#refs}
+:::

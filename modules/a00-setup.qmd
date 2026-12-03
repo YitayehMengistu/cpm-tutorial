@@ -1,0 +1,431 @@
+---
+title: "A0. Set-up"
+subtitle: "Install the software, check the data and preview the site"
+description: "Start a Quarto teaching site and run the same cohort checks in Stata, R and Python"
+date-modified: last-modified
+---
+
+::: {.callout-note}
+## In one sentence
+
+Set up the tutorial and confirm that your software imports the same 10,000 simulated pregnancies and counts the same outcomes [@cpmtutorial2026; @cohortreadme2026].
+:::
+
+## Why it matters
+
+The first check confirms the file, outcome labels and denominators before any model is fitted [@efthimiou2024; @collins2024]. In the teaching data, the **working directory** is the folder containing `_quarto.yml`. All three scripts look for the data relative to that folder [@cpmtutorial2026; @rgetwd; @pythonpathlib].
+
+## Decisions you must make
+
+| Decision | Default |
+|---|---|
+| Software | Follow [Install software](../setup.qmd) for Stata 18/19, R 4.4+ and a Python 3.12 Conda environment [@cpmtutorial2026; @pmsampsizepy]. |
+| Data | Use `data/cpm_pregnancy_cohort.csv` for all modelling exercises [@cohortreadme2026]. |
+| Working directory | Open `cpm-tutorial`, the folder containing `_quarto.yml` [@cpmtutorial2026; @quartowebsites]. |
+| Publishing | Preview locally, then use the included GitHub Actions workflow to publish on GitHub Pages [@quartopages; @githubpagesworkflow]. |
+| Citation style | Use Vancouver. To use BMJ, change `csl: vancouver.csl` to `csl: bmj.csl` in `_quarto.yml` [@quartocitations; @vancouvercsl; @bmjcsl]. |
+
+: A0 setup choices
+
+::: {.callout-tip}
+## Do
+
+Keep the provided CSVs and the generator together with your scripts. Keep a record of the software versions and the outputs from each run [@cohortreadme2026; @morris2019; @collins2024].
+:::
+
+::: {.callout-warning}
+## Avoid
+
+Reserve the truth file for comparison with predictions after model fitting. Use only information available at booking as inputs to a booking prediction [@cohortreadme2026; @moons2025].
+:::
+
+## Preview the course site
+
+Unzip the starter folder and open a **terminal** in `cpm-tutorial`. A terminal is the window for running project commands such as `quarto preview`. Check that `_quarto.yml`, `index.qmd` and the `data` folder are at this level [@cpmtutorial2026; @quartowebsites].
+
+```bash
+quarto --version
+quarto render
+quarto preview
+```
+
+The first command displays your Quarto version. The second builds the web pages in `_site`. The third opens a preview that refreshes after edits. Press Ctrl+C in the terminal to end the preview [@quartogetstarted; @quartowebsites; @quartopreview].
+
+The data folder contains the five supplied cohort files. The [teaching data page](../data.qmd) explains the columns, their meaning and the simulation [@cohortreadme2026].
+
+## Side-by-side command map
+
+| Task | Stata | R | Python |
+|---|---|---|---|
+| A0.1 Load the CSV | `import delimited` | `read.csv()` | `pd.read_csv()` |
+| A0.2 Count GDM events | `count if gdm == 1` | `sum(d$gdm)` | `d["gdm"].sum()` |
+| A0.3 Count missing values | `misstable summarize` | `colSums(is.na(d))` | `d.isna().sum()` |
+| A0.4 Record versions | `display c(stata_version)` | `sessionInfo()` | `sys.version` |
+
+: Commands for checking the same data [@stataimport; @statamanuals; @rreadtable; @rmanual; @pandas; @pythondocs]
+
+## Code
+
+Open the downloaded file for your language and run it from `cpm-tutorial`. The scripts perform the same checks, save the outcome and variable tables to `outputs/` and write the software version to a session file [@cpmtutorial2026].
+
+:::: {.panel-tabset group="language"}
+
+### Stata
+
+Open Stata's Do-file Editor and choose `scripts/a00-setup.do`. In the Command window, enter `cd "path/to/cpm-tutorial"` with your own folder path. Click **Do** in the editor to run the file. Save any other work in Stata before importing this cohort [@statamanuals; @stataimport].
+
+```stata
+* Load and check the simulated teaching cohort. Run from the project folder.
+* Input: data/cpm_pregnancy_cohort.csv.
+* Outputs: outputs/a00-outcomes-stata.csv, outputs/a00-variables-stata.csv,
+* and outputs/a00-session-stata.log.
+* Stata 18/19. Syntax checked against the Stata manuals, not executed.
+* Expected runtime: a few seconds. Save any dataset open in Stata first.
+
+* Step A0.1. Load the CSV and confirm one row per simulated person.
+version 18.0
+set more off
+local cohort_file "data/cpm_pregnancy_cohort.csv"
+capture confirm file "`cohort_file'"
+if _rc {
+    display as error "Change to cpm-tutorial, the folder containing _quarto.yml."
+    exit 601
+}
+
+capture mkdir "outputs"
+capture log close a00
+log using "outputs/a00-session-stata.log", name(a00) text replace
+import delimited using "`cohort_file'", clear varnames(1) asdouble
+isid id
+assert _N == 10000
+quietly describe
+assert r(k) == 27
+local records = _N
+display "Step A0.1 finished. Loaded 10,000 rows and 27 columns."
+
+* Step A0.2. Count each outcome and use all records as the denominator.
+tempname outcome_handle
+tempfile outcome_table
+postfile `outcome_handle' str16 outcome long records long events double percent ///
+    using "`outcome_table'", replace
+foreach outcome in gdm preeclampsia gdm_adips2025 {
+    * This check also catches missing outcome values.
+    assert inlist(`outcome', 0, 1)
+    quietly count if `outcome' == 1
+    local events = r(N)
+    local percent = 100 * `events' / `records'
+    post `outcome_handle' ("`outcome'") (`records') (`events') (`percent')
+}
+postclose `outcome_handle'
+
+* Temporarily switch to the outcome table, then return to the loaded cohort.
+preserve
+use "`outcome_table'", clear
+assert events == 1658 if outcome == "gdm"
+assert events == 285 if outcome == "preeclampsia"
+assert events == 845 if outcome == "gdm_adips2025"
+format percent %6.2f
+list, noobs clean
+export delimited using "outputs/a00-outcomes-stata.csv", replace
+restore
+display "Step A0.2 finished."
+
+* Step A0.3. Classify columns by storage type and count empty values.
+tempname variable_handle
+tempfile variable_table
+postfile `variable_handle' str32 variable str7 kind long missing double percent_missing ///
+    using "`variable_table'", replace
+foreach variable of varlist _all {
+    * A successful numeric check means the column is stored as numbers.
+    capture confirm numeric variable `variable'
+    local kind = cond(_rc == 0, "numeric", "text")
+    quietly count if missing(`variable')
+    local missing = r(N)
+    local percent_missing = 100 * `missing' / `records'
+    post `variable_handle' ("`variable'") ("`kind'") (`missing') (`percent_missing')
+}
+postclose `variable_handle'
+
+preserve
+use "`variable_table'", clear
+format percent_missing %6.2f
+list, noobs clean
+export delimited using "outputs/a00-variables-stata.csv", replace
+restore
+display "Step A0.3 finished."
+
+* Step A0.4. Keep a record of the Stata version in the log.
+display "Stata " c(stata_version) " on " c(os)
+display "Step A0.4 finished."
+log close a00
+```
+
+### R
+
+In RStudio or Positron, open `scripts/a00-setup.R` and set the working directory to `cpm-tutorial`. Check the folder with `getwd()`. Click **Source** in RStudio or enter `source("scripts/a00-setup.R")` in the R Console [@rgetwd; @rmanual; @rstudioide; @positronide].
+
+```r
+# Load and check the simulated teaching cohort. Run from the project folder.
+# Input: data/cpm_pregnancy_cohort.csv.
+# Outputs: outputs/a00-outcomes-r.csv, outputs/a00-variables-r.csv,
+# and outputs/a00-session-r.txt.
+# Tested with base R 4.5.0. Expected runtime: a few seconds.
+
+# Step A0.1. Load the CSV and confirm that there is one row per simulated person.
+cohort_file <- "data/cpm_pregnancy_cohort.csv"
+if (!file.exists(cohort_file)) {
+  stop("Open R in cpm-tutorial, the folder containing _quarto.yml.")
+}
+
+dir.create("outputs", showWarnings = FALSE)
+d <- read.csv(cohort_file, stringsAsFactors = FALSE)
+records <- nrow(d)
+columns <- ncol(d)
+if (records != 10000L || columns != 27L) {
+  stop("Expected 10,000 rows and 27 columns. Check the input CSV.")
+}
+if (anyNA(d$id) || anyDuplicated(d$id) > 0L) {
+  stop("Each row must have a different, non-missing id.")
+}
+cat(sprintf("Step A0.1 finished. Loaded %d rows and %d columns.\n", records, columns))
+
+# Step A0.2. Count each outcome and use all records as the denominator.
+expected <- c(gdm = 1658L, preeclampsia = 285L, gdm_adips2025 = 845L)
+events <- integer(length(expected))
+names(events) <- names(expected)
+for (outcome in names(expected)) {
+  # This check also catches missing outcome values.
+  if (any(!d[[outcome]] %in% c(0L, 1L))) {
+    stop(sprintf("%s must contain only 0 and 1.", outcome))
+  }
+  events[outcome] <- sum(d[[outcome]])
+  if (events[outcome] != expected[outcome]) {
+    stop(sprintf("%s: expected %d, found %d.", outcome, expected[outcome], events[outcome]))
+  }
+}
+
+outcomes <- data.frame(
+  outcome = names(events),
+  records = records,
+  events = unname(events),
+  percent = 100 * unname(events) / records
+)
+write.csv(outcomes, "outputs/a00-outcomes-r.csv", row.names = FALSE)
+print(outcomes, row.names = FALSE)
+cat("Step A0.2 finished.\n")
+
+# Step A0.3. Classify columns by storage type and count empty values.
+numeric_column <- vapply(d, is.numeric, logical(1))
+kind <- ifelse(numeric_column, "numeric", "text")
+missing <- colSums(is.na(d))
+variables <- data.frame(
+  variable = names(d),
+  kind = unname(kind),
+  missing = unname(missing),
+  percent_missing = 100 * unname(missing) / records
+)
+write.csv(variables, "outputs/a00-variables-r.csv", row.names = FALSE)
+print(variables, row.names = FALSE)
+cat("Step A0.3 finished.\n")
+
+# Step A0.4. Keep a record of the versions that produced the tables.
+versions <- capture.output(sessionInfo())
+writeLines(versions, "outputs/a00-session-r.txt")
+cat(versions, sep = "\n")
+cat("Step A0.4 finished.\n")
+```
+
+### Python
+
+In the terminal for `cpm-tutorial`, activate the Conda environment with `conda activate cpm`. Enter `python scripts/a00-setup.py` to run the entire file. In a Jupyter notebook opened from the project folder, use `%run scripts/a00-setup.py` [@condaenv; @pythondocs; @ipythonmagics].
+
+```python
+"""Load and check the simulated teaching cohort. Run from the project folder.
+
+Input: data/cpm_pregnancy_cohort.csv.
+Outputs: outputs/a00-outcomes-python.csv, outputs/a00-variables-python.csv,
+and outputs/a00-session-python.txt.
+Tested with Python 3.12.16 and pandas 2.2.3. Expected runtime: a few seconds.
+"""
+
+from pathlib import Path
+import sys
+
+import pandas as pd
+
+
+# Step A0.1. Load the CSV and confirm that there is one row per simulated person.
+cohort_file = Path("data/cpm_pregnancy_cohort.csv")
+if not cohort_file.is_file():
+    raise FileNotFoundError(
+        "Open a terminal in cpm-tutorial, the folder containing _quarto.yml."
+    )
+
+outputs = Path("outputs")
+outputs.mkdir(exist_ok=True)
+d = pd.read_csv(cohort_file)
+records, columns = d.shape
+if (records, columns) != (10_000, 27):
+    raise ValueError("Expected 10,000 rows and 27 columns. Check the input CSV.")
+if d["id"].isna().any() or not d["id"].is_unique:
+    raise ValueError("Each row must have a different, non-missing id.")
+print(f"Step A0.1 finished. Loaded {records:,} rows and {columns} columns.")
+
+# Step A0.2. Count each outcome and use all records as the denominator.
+expected = {"gdm": 1658, "preeclampsia": 285, "gdm_adips2025": 845}
+outcome_rows = []
+for outcome, expected_events in expected.items():
+    # This check also catches missing outcome values.
+    if not d[outcome].isin([0, 1]).all():
+        raise ValueError(f"{outcome} must contain only 0 and 1.")
+    events = int(d[outcome].sum())
+    if events != expected_events:
+        raise ValueError(f"{outcome}: expected {expected_events}, found {events}.")
+    outcome_rows.append(
+        {"outcome": outcome, "records": records, "events": events,
+         "percent": 100 * events / records}
+    )
+
+outcomes = pd.DataFrame(outcome_rows)
+outcomes.to_csv(outputs / "a00-outcomes-python.csv", index=False)
+print(outcomes.to_string(index=False))
+print("Step A0.2 finished.")
+
+# Step A0.3. Classify columns by storage type and count empty values.
+variable_rows = []
+for variable in d.columns:
+    kind = "numeric" if pd.api.types.is_numeric_dtype(d[variable]) else "text"
+    missing = int(d[variable].isna().sum())
+    variable_rows.append(
+        {"variable": variable, "kind": kind, "missing": missing,
+         "percent_missing": 100 * missing / records}
+    )
+
+variables = pd.DataFrame(variable_rows)
+variables.to_csv(outputs / "a00-variables-python.csv", index=False)
+print(variables.to_string(index=False))
+print("Step A0.3 finished.")
+
+# Step A0.4. Keep a record of the versions that produced the tables.
+versions = f"Python {sys.version.split()[0]}\npandas {pd.__version__}\n"
+(outputs / "a00-session-python.txt").write_text(versions, encoding="utf-8")
+print(versions, end="")
+print("Step A0.4 finished.")
+```
+
+::::
+
+## What you should see
+
+A0.1 imports **10,000 rows and 27 columns**. Each row has its own `id`. A0.2 reports event counts divided by the full cohort size. Here, **1** records an event and **0** records its absence [@cohortreadme2026; @cohortcheck2026].
+
+| Outcome | CSV column | Records | Events | Percent |
+|---|---|---:|---:|---:|
+| Gestational diabetes, IADPSG / ADIPS 2014 | `gdm` | 10,000 | 1,658 | 16.58% |
+| Pre-eclampsia | `preeclampsia` | 10,000 | 285 | 2.85% |
+| Gestational diabetes, ADIPS 2025 thresholds | `gdm_adips2025` | 10,000 | 845 | 8.45% |
+
+: Import checks reproduced in R and Python [@cohortcheck2026; @metzger2010; @sweeting2025]
+
+A0.3 reports the storage type, the number of empty values and the percentage missing per column. For example, `ethnicity` is text and `site` is stored as a number that identifies a hospital. HbA1c at booking is missing in 2,646 rows (26.46%). Placental growth factor is missing in 5,277 rows (52.77%) [@cohortreadme2026; @cohortcheck2026].
+
+A0.4 records the software versions. These checks reproduced the same tables in R 4.5.0 and Python 3.12.16 with pandas 2.2.3. Use your licensed Stata copy to run the syntax-reviewed `.do` file [@cohortcheck2026; @statamanuals].
+
+## Scenario switches
+
+The full script already checks both outcomes. To view just one event count, run its line after A0.1 in the same session [@cohortcheck2026].
+
+:::: {.panel-tabset group="outcome"}
+
+### GDM (common)
+
+Use `gdm` for the main worked example. Use `gdm_adips2025` when comparing the two outcome definitions in A13 [@cohortreadme2026; @metzger2010; @sweeting2025].
+
+| Stata | R | Python |
+|---|---|---|
+| `count if gdm == 1` | `sum(d$gdm)` | `d["gdm"].sum()` |
+
+: Event-count command for GDM [@stataimport; @rmanual; @pandas]
+
+### Pre-eclampsia (rare)
+
+Use `preeclampsia` as the outcome. In the later PlGF exercise, keep track of the subset with a result available and its 121 events [@cohortreadme2026].
+
+| Stata | R | Python |
+|---|---|---|
+| `count if preeclampsia == 1` | `sum(d$preeclampsia)` | `d["preeclampsia"].sum()` |
+
+: Event-count command for pre-eclampsia [@statamanuals; @rmanual; @pandas]
+
+::::
+
+## Troubleshooting
+
+| What you see | What to check |
+|---|---|
+| The cohort CSV cannot be found | Open the project folder with `_quarto.yml` and check that the exact CSV name appears inside `data` [@cpmtutorial2026; @rgetwd; @pythonpathlib]. |
+| Python reports `No module named 'pandas'` | Run `conda activate cpm` in the terminal used for the script. Check `python -m pip show pandas` and revisit the [Python install tab](../setup.qmd#install-part-a-packages) if needed [@condaenv; @pipdocs; @pandas]. |
+| Row count, outcomes or types differ | Use a fresh copy of the supplied analysis CSV from the starter folder. Check that the filename ends in `cohort.csv` and that the header contains `id`, `gdm` and `preeclampsia` [@cohortreadme2026; @cohortcheck2026]. |
+| The terminal cannot find `quarto` | Close and reopen the terminal after installing Quarto, then try `quarto --version` [@quartogetstarted]. |
+| GitHub Pages shows a 404 | Check **Settings → Pages** for the site address and confirm that the source is **GitHub Actions**. Open the latest **Publish Quarto to GitHub Pages** run under **Actions** and check that deployment succeeded [@githubpages; @githubpagesworkflow]. |
+
+: Common A0 problems and fixes
+
+## Publish the course
+
+To update this course, preview your changes locally and push them to `main`. The **Publish Quarto to GitHub Pages** workflow builds the site and deploys it to the same address [@quartopages; @githubpagesworkflow].
+
+1. To publish your own copy, create a public repository and update `site-url` and `repo-url` in `_quarto.yml` and the corresponding URLs in `CITATION.cff` [@githubdesktop; @quartowebsites; @cff].
+2. In **Settings → Pages**, choose **GitHub Actions** as the source [@githubpages].
+3. Push the source and `.github/workflows/publish.yml` to `main`. In **Actions**, open the latest run and check both the build and deployment. Use **Run workflow** there to deploy manually, if needed [@githubpagesworkflow].
+4. Open the site address shown in **Settings → Pages** after the deployment succeeds [@githubpages].
+
+### Reproduce a later module
+
+A **seed** sets the starting point of a random process. The supplied cohort was generated with seed 2026. Record the seed where a later analysis uses randomness and save the outputs and software versions together [@cohortreadme2026; @morris2019; @collins2024]. The A0 counts are direct calculations from the supplied CSV [@cohortcheck2026].
+
+Use `quarto render` locally to save results for executable pages in `_freeze/`. If the data or a separate script changes, render the affected `.qmd` directly so Quarto records fresh results. Commit those frozen outputs with the page. The included workflow builds the HTML from the saved results and publishes it. If a knitr page needs fresh computation, rerender it locally and commit its refreshed `_freeze/` files [@quartofreeze; @quartorender; @quartopages; @quartoactions].
+
+Set author names in `CITATION.cff` before the first release. When archiving a release, add the release DOI from Zenodo and use it to cite that version. Add the live course link to the Prognosis Methods Hub once the GitHub Pages address resolves [@cff; @zenodogithub; @prognosishub].
+
+## Write it up
+
+**Methods.** We used a teaching cohort of 10,000 simulated singleton pregnancies booked before 16 weeks at five fictional hospitals between 2018 and 2024. We verified unique records, event coding and the proportion missing for each variable. The generator and data dictionary accompany the dataset [@cohortreadme2026; @cohortcheck2026; @collins2024].
+
+**Results.** The analysis file contained 10,000 records. It included 1,658 GDM events (16.58%) and 285 pre-eclampsia events (2.85%) [@cohortcheck2026].
+
+::: {.callout-note collapse="true"}
+## TRIPOD+AI items and PROBAST+AI signalling questions
+
+- **TRIPOD+AI 5a–5b and 6.** Record the synthetic data source, generation process, dates and study setting. Keep the generator available for item 18f on sharing analytical code [@collins2024; @tripodchecklist].
+- **PROBAST+AI 1.1 and 3.1.** Ask whether the data source suits the intended use and whether the outcome was defined and assessed appropriately. For this exercise, the source suits teaching. A clinical appraisal requires representative data and evidence for the intended use [@moons2025; @cohortreadme2026].
+:::
+
+## Further reading
+
+- Prediction model workflow [@efthimiou2024].
+- Development and evaluation [@collins2024part1].
+- Reporting guidance [@collins2024].
+- Managing execution and publishing on GitHub Pages [@quartofreeze; @quartopages].
+
+## Check your understanding
+
+1. Which folder should your software use as its working directory, and which CSV should it import?
+2. If the GDM count is 845, which outcome definition did you probably select?
+3. Which project folder should you commit after running a later page with executable code?
+
+## Downloads
+
+- [Stata do-file](../scripts/a00-setup.do)
+- [R script](../scripts/a00-setup.R)
+- [Python script](../scripts/a00-setup.py)
+- [Outcome counts](../outputs/a00-outcomes-python.csv)
+- [Variable types and missing values](../outputs/a00-variables-python.csv)
+- [Analysis CSV and other cohort files](../data.qmd#files)
+
+Continue with [A1. Problem identification and framing](a01-framing.qmd).
+
+## References
+
+::: {#refs}
+:::

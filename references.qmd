@@ -1,0 +1,11 @@
+---
+title: "Bibliography"
+description: "References cited in the tutorial"
+nocite: |
+  @*
+---
+
+Download the [BibTeX bibliography](references.bib) to use the same citation keys when adding modules [@cpmtutorial2026; @quartocitations].
+
+::: {#refs}
+:::

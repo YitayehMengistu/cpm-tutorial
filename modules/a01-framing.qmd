@@ -1,0 +1,125 @@
+---
+title: "A1. Problem identification and framing"
+subtitle: "Decide who will act on the prediction, and when"
+description: "Define the decision, outcome and prediction time for a clinical prediction model"
+date-modified: last-modified
+---
+
+::: {.callout-note}
+## In one sentence
+
+Write a one-page statement that names who will use the prediction, what they will do with it and when the outcome will be measured [@steyerberg2013; @efthimiou2024].
+:::
+
+## Why it matters
+
+A diagnostic model estimates whether a condition is already present, and a prognostic model estimates the chance of a future outcome [@vansmeden2021]. Both examples are prognostic because the prediction is made at booking and the outcome is recorded later [@vansmeden2021; @cohortreadme2026].
+
+**Time zero** is the point at which a prediction can guide the decision, and the **prediction horizon** is how far ahead it reaches [@efthimiou2024; @moons2014]. An oral glucose tolerance test (OGTT) at 24–28 weeks helps define the GDM outcome, so using those measurements as booking predictors would give the model information from the future [@cohortreadme2026; @metzger2010; @moons2025].
+
+## Decisions you must make
+
+- **Choose a decision and who makes it.** Default to one decision an antenatal clinician and patient can make together, and specify the action a higher risk would trigger and what usual care already offers [@steyerberg2013; @efthimiou2024].
+- **Check when the inputs are available.** Default to predictors routinely available in the required form when the decision is made, including laboratory results the clinician would have before acting [@moons2025; @cohortreadme2026].
+- **Specify the care policy under which risk is estimated.** Default to risk under a named usual-care policy [@vangeloven2020]. Early dietary support may change later glucose, and early testing may change how GDM is recorded [@vangeloven2020; @sweeting2025]. In a real study, record testing, treatment and their timing, and define how early diagnoses will enter the outcome [@vangeloven2020; @collins2024]. A question about what would happen without treatment requires a separate analysis of that hypothetical care policy [@vangeloven2020].
+- **Define success before fitting.** Check *calibration*, meaning agreement between predicted risks and observed outcome frequencies, especially near the decision thresholds [@vancalster2025]. Check *discrimination*, meaning how well higher risks identify people who later have the outcome [@vancalster2025]. Compare *net benefit* with relevant alternatives by crediting appropriate actions and subtracting unnecessary actions weighted by their consequences [@vancalster2025; @vickers2019].
+- **Plan subgroup evaluation.** Default to reporting calibration and discrimination by prespecified ethnic groups and hospital, with event counts and uncertainty [@collins2024; @vancalster2025]. Consider ethnicity as a predictor only with a clear rationale, consistent recording and input from patients. Compare performance with and without it, and plan subgroup checks either way [@collins2024; @moons2025]. The simulated Pacific group contains 248 records, so review the uncertainty before interpreting its results [@cohortreadme2026; @cohortcheck2026; @collins2024].
+
+### Risk threshold
+
+A **risk threshold** is the probability at which taking the action and deferring it are equally acceptable [@wynants2019]. The threshold odds $p_t/(1-p_t)$ express the harm of unnecessary action relative to the benefit of appropriate action, so a 10% threshold implies a harm-to-benefit ratio of 1 to 9 [@wynants2019; @vickers2019].
+
+A **decision curve** compares net benefit under different rules over a range of thresholds [@vickers2019]. Agree the range with patients and clinicians for the specific action before looking at model performance [@wynants2019]. Compare with current practice, a suitable existing model where available, and offering the additional action to everyone or to no one [@vickers2019; @collins2024part1].
+
+The later exercises use **5–25% for offering an earlier glucose test** and **1–5% for a pre-eclampsia risk–based review** as teaching inputs [@cpmtutorial2026]. Clinical thresholds require evidence about the consequences of the action [@wynants2019; @vickers2019].
+
+::: {.callout-tip}
+## Do
+
+Describe the target population, when predictors are available and how the outcome is measured for everyone [@efthimiou2024; @moons2025]. Search for a suitable existing model before planning a new one, as in A2 [@efthimiou2024; @collins2024part1].
+:::
+
+::: {.callout-warning}
+## Avoid
+
+Use a diagnosis already established at booking to guide care directly [@vansmeden2021]. Assess the future outcome independently of the booking predictors and combine outcomes only if the components support the same clinical decision [@efthimiou2024; @moons2025]. Before modelling, confirm that the data capture the intended population, prediction time and outcome [@moons2025].
+:::
+
+## Write it up
+
+### One-page PICOTS worksheet
+
+Complete one copy for each decision. PICOTS is a way to record the population, index model, comparator, outcome, timing and setting [@moons2014].
+
+| Field | What to write |
+|---|---|
+| **P · Population** | Who is eligible when the prediction is made? List any exclusions and how you identify them. |
+| **I · Index model** | What risk will the model estimate, who will use it and what action might follow? Which inputs will be available? What range of thresholds reflects the consequences of acting? |
+| **C · Comparator** | Describe usual care, any suitable existing model and rules offering the additional action to everyone or to no one. |
+| **O · Outcome** | State the event or measure, how you will establish it and whether the definition is consistent across sites. |
+| **T · Timing** | Give time zero and the prediction horizon. Record when post-booking tests or treatments may affect the outcome. |
+| **S · Setting** | Name the care setting, sites and intended deployment population. Specify where and in whom you will evaluate the model. |
+
+: Blank problem statement based on CHARMS [@moons2014; @efthimiou2024]
+
+### Completed teaching examples
+
+:::: {.panel-tabset group="outcome"}
+
+#### GDM (common)
+
+| Field | Worked statement |
+|---|---|
+| **P** | Singleton pregnancies at antenatal booking before 16 weeks [@cohortreadme2026]. In a clinical study of newly diagnosed GDM, pre-specify how to identify and exclude diabetes established at booking [@vansmeden2021; @sweeting2025]. |
+| **I** | Estimate the chance of GDM at the routine later OGTT. The clinician and patient would use the risk to discuss an earlier glucose test and appropriate lifestyle support [@cohortreadme2026; @sweeting2025]. |
+| **C** | Compare with usual screening, a suitable existing model and offering the additional earlier test to everyone or to no one. Keep guideline-based care in all comparisons [@sweeting2025; @collins2024part1; @vickers2019]. |
+| **O** | Use `gdm`, which applies IADPSG thresholds to the 75 g OGTT. In A13, evaluate the alternative ADIPS 2025 label separately [@cohortreadme2026; @metzger2010; @sweeting2025]. |
+| **T** | Set time zero at booking and assess GDM at 24–28 weeks [@cohortreadme2026]. In a real study, document any early testing and intervening treatment [@sweeting2025; @vangeloven2020]. |
+| **S** | Antenatal booking in the five simulated hospitals. A future clinical study would evaluate the model in services that deliver the intended screening pathway [@cohortreadme2026; @collins2024part1]. |
+
+: PICOTS for the GDM teaching question
+
+#### Pre-eclampsia (rare)
+
+| Field | Worked statement |
+|---|---|
+| **P** | Singleton pregnancies at booking before 16 weeks. For an applied study, record gestational age and eligibility for the proposed review [@cohortreadme2026; @somanz2023]. |
+| **I** | Estimate the risk of pre-eclampsia. The clinician and patient would consider an early review for possible aspirin prophylaxis and closer surveillance, in line with local guidance [@cohortreadme2026; @somanz2023]. |
+| **C** | Compare with usual guideline-based assessment, a suitable model for the same endpoint if available, and offering the additional review to everyone or to no one. Keep usual care in all comparisons [@somanz2023; @collins2024part1; @vickers2019]. |
+| **O** | Use the pregnancy-level `preeclampsia` label [@cohortreadme2026]. In an applied study, use the same prespecified case definition and ascertainment across sites, and record gestational age at delivery if targeting preterm pre-eclampsia [@somanz2023; @moons2025; @rolnik2017]. |
+| **T** | Predict at booking for the remainder of pregnancy using the binary outcome [@cohortreadme2026]. In an applied study, the proposed review would be at 12–16 weeks, with the decision made before 16 weeks [@somanz2023]. |
+| **S** | Antenatal booking in the five simulated hospitals [@cohortreadme2026]. Use history and clinical measurements available at booking, and consider placental growth factor (PlGF) only if the result would be available then [@cohortreadme2026; @moons2025]. |
+
+: PICOTS for the pre-eclampsia teaching question
+
+::::
+
+**Methods.** At booking, we framed two prognostic questions for the simulated cohort, one for GDM at 24–28 weeks and one for pre-eclampsia during pregnancy [@cohortreadme2026]. We specified the intended user, action, usual-care comparator and prediction horizon before model fitting [@efthimiou2024; @collins2024].
+
+**Results.** The cohort included 1,658 GDM events and 285 pre-eclampsia events [@cohortcheck2026].
+
+::: {.callout-note collapse="true"}
+## TRIPOD+AI items and PROBAST+AI signalling questions
+
+- **TRIPOD+AI items 3b, 4 and 8a.** Describe the intended users and use, state the objectives, and report what the outcome was and when and how it was assessed [@collins2024; @tripodchecklist].
+- **PROBAST+AI questions 1.1, 3.1 and 3.2.** Ask whether the data source suits the intended use and whether the outcome is defined and assessed appropriately and consistently. Check predictor availability at the intended time in the predictors domain [@moons2025].
+:::
+
+## Further reading
+
+- Defining a prognostic use case [@steyerberg2013].
+- Structuring the question with CHARMS [@moons2014].
+- Diagnosis and prognosis [@vansmeden2021].
+- Treatment after the time of prediction [@vangeloven2020].
+- Decision thresholds and their consequences [@wynants2019].
+
+## Check your understanding
+
+1. Why does a later OGTT belong in the GDM outcome definition but outside the list of booking predictors?
+2. Which parts of PICOTS would change if the pre-eclampsia example predicted delivery with pre-eclampsia before 37 weeks?
+3. At a 10% threshold for earlier glucose testing, what harm–benefit trade-off does the 1-to-9 ratio represent?
+
+## References
+
+::: {#refs}
+:::

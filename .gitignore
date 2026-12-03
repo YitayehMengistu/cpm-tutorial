@@ -1,0 +1,13 @@
+/_site/
+/.quarto/
+/.Rproj.user/
+.Rhistory
+.RData
+/.venv/
+__pycache__/
+.ipynb_checkpoints/
+/.DS_Store
+/outputs/a00-session-*.txt
+/outputs/a00-session-*.log
+
+**/*.quarto_ipynb
