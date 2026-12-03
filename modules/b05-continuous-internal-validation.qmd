@@ -33,70 +33,312 @@ Report variability across resamples and sites, alongside optimism-corrected aver
 Randomly resampling across years can conceal performance changes over time. Keep a chronological evaluation for claims about later patients [@riley2024part2].
 :::
 
-## Side-by-side command map
-
-Run these commands from the directory containing `_quarto.yml`. Stata uses the configured course Python environment for the shared validation calculations. R uses native code for the benchmarks, resampling and updating, with the shared comparison engine in A8 and B4 [@courseimplementation; @statapython].
-
-| Task | Stata | R | Python |
-|---|---|---|---|
-| Run the example for 2-hour glucose | `do scripts/b05-continuous-internal-validation.do ogtt_2h` | `Rscript scripts/b05-continuous-internal-validation.R ogtt_2h` | `python scripts/b05-continuous-internal-validation.py --outcome ogtt_2h` |
-
-: Entry points for the same example [@statapython; @rmanual; @pythondocs]
-
 ## Code
+
+This walkthrough uses three booking measurements and complete records to teach the calculation for 2-hour glucose. The full worked results below use the course benchmark with additional predictors. The bootstrap exercise estimates optimism in RMSE. A second exercise leaves one site out.
+
+Run from the folder that contains `_quarto.yml`. In R or Python, run the numbered blocks in order in the same session. In Stata, paste the blocks in order into one do-file and run it together.
 
 :::: {.panel-tabset group="language"}
 
 ### Stata
 
+#### Step 1. Load the teaching cohort
+
 ```stata
-* Internal validation for continuous outcomes
-* Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-* Run from the Quarto project folder. Stata 18/19 with course Python.
-* Timing: seconds for tables, several minutes for resampling or tuning.
-args outcome reps
-do "scripts/cpm-course.do" "b05" "`outcome'" "`reps'"
+* Save any dataset open in Stata before replacing it with the teaching cohort.
+import delimited using "data/cpm_pregnancy_cohort.csv", clear varnames(1) asdouble
+```
+
+#### Step 2. Choose the outcome and predictors
+
+```stata
+* Use measured 2-hour glucose in mmol/L as the continuous outcome.
+local outcome ogtt_2h
+* Save the names of three measurements available at booking.
+local predictors age bmi fpg_booking
+
+* Count missing values across the outcome, inputs and booking year.
+egen byte missing_count = rowmiss(`outcome' `predictors' booking_year)
+* Keep rows where the required values are all available.
+keep if missing_count == 0
+```
+
+#### Step 3. Fit the model in the earlier years
+
+```stata
+* Fit ordinary least squares to bookings up to 2022.
+regress `outcome' `predictors' if booking_year <= 2022
+```
+
+#### Step 4. Measure apparent RMSE on the development rows
+
+```stata
+* Retain the original development data for the bootstrap exercise.
+keep if booking_year <= 2022
+* Apply the fitted model to the records it was trained on.
+quietly predict double train_prediction, xb
+* Square the apparent prediction errors.
+generate double apparent_loss = (`outcome' - train_prediction)^2
+* Read the average apparent squared error.
+quietly summarize apparent_loss, meanonly
+* Store apparent RMSE before later commands change the returned mean.
+scalar apparent = sqrt(r(mean))
+```
+
+#### Step 5. Resample patients, refit and estimate optimism
+
+```stata
+* Fix the seed so the row draws are reproducible.
+set seed 2026
+* Start with 50 refits for a quick run. Change this to 500 for practice.
+local reps 50
+* Accumulate the error differences over repeats.
+scalar total_penalty = 0
+* Repeat the sample, refit and comparison the chosen number of times.
+forvalues i = 1/`reps' {
+    * Keep a copy of the original rows for this repeat.
+    preserve
+    * Draw development rows with replacement.
+    quietly bsample
+    * Fit ordinary least squares within this resample.
+    quietly regress `outcome' `predictors'
+    * Apply the refit to the bootstrap sample.
+    quietly predict double boot_prediction, xb
+    * Square the resample's prediction errors.
+    quietly generate double boot_loss = (`outcome' - boot_prediction)^2
+    * Read the average squared error within the resample.
+    quietly summarize boot_loss, meanonly
+    * Store the resample RMSE.
+    scalar boot_error = sqrt(r(mean))
+    * Restore the original records and keep the fitted coefficients.
+    restore
+    * Apply the same fitted coefficients to the original rows.
+    quietly predict double original_prediction, xb
+    * Square the prediction errors on the original rows.
+    quietly generate double original_loss = (`outcome' - original_prediction)^2
+    * Read their average squared error.
+    quietly summarize original_loss, meanonly
+    * Add the increase in RMSE to the running total.
+    scalar total_penalty = total_penalty + sqrt(r(mean)) - boot_error
+    * Clear the temporary prediction columns before the next repeat.
+    drop original_prediction original_loss
+}
+* Add the average difference to the original apparent error.
+display "Apparent = " apparent "    Corrected = " apparent + total_penalty / `reps'
+```
+
+#### Step 6. Hold one hospital out of model fitting
+
+```stata
+* Encode the hospital labels as numbers for convenient filtering.
+egen site_number = group(site)
+* Fit across all development hospitals except number 1.
+regress `outcome' `predictors' if site_number != 1
+* Apply that model to the hospital left out of fitting.
+predict double site_prediction if site_number == 1, xb
+* Square that hospital's prediction errors.
+generate double site_loss = (`outcome' - site_prediction)^2 if site_number == 1
+* Read the average squared error at the held-out hospital.
+quietly summarize site_loss, meanonly
+* Report that hospital's RMSE.
+display sqrt(r(mean))
 ```
 
 ### R
 
+#### Step 1. Load the teaching cohort
+
 ```r
-# Internal validation for continuous outcomes
-# Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-# R 4.5.0 for the core worked examples. Run from the Quarto project folder.
-# Timing: seconds for tables, several minutes for resampling or tuning.
-source("scripts/cpm-course.R")
-arguments <- commandArgs(trailingOnly = TRUE)
-outcome <- if (length(arguments) >= 1L) arguments[1] else NULL
-repetitions <- if (length(arguments) >= 2L) as.integer(arguments[2]) else 500L
-course_run("b05", outcome = outcome, reps = repetitions)
+# Store the CSV as a data frame called df. Each row is one pregnancy.
+df <- read.csv("data/cpm_pregnancy_cohort.csv")
+```
+
+#### Step 2. Choose the outcome and predictors
+
+```r
+# Use measured 2-hour glucose in mmol/L as the continuous outcome.
+outcome <- "ogtt_2h"
+# Use three measurements available at booking as predictors.
+predictors <- c("age", "bmi", "fpg_booking")
+
+# Identify the columns required for this complete-case example.
+needed <- c(outcome, predictors, "booking_year")
+# Keep only rows with complete values for those columns.
+df <- df[complete.cases(df[needed]), ]
+# Build the model formula from the outcome and predictor names.
+formula <- reformulate(predictors, response = outcome)
+```
+
+#### Step 3. Fit the model in the earlier years
+
+```r
+# Select early bookings as the development data.
+train <- df[df$booking_year <= 2022, ]
+# Fit ordinary least squares using only the development data.
+model <- lm(formula, data = train)
+```
+
+#### Step 4. Measure apparent RMSE on the development rows
+
+```r
+# Apply the fitted model to the records it was trained on.
+train_prediction <- predict(model, newdata = train)
+# Calculate apparent RMSE. It can look optimistic because these are training rows.
+apparent <- sqrt(mean((train[[outcome]] - train_prediction)^2))
+# Read the starting value before adjusting for overfitting.
+print(apparent)
+```
+
+#### Step 5. Resample patients, refit and estimate optimism
+
+```r
+# Fix the seed so the row draws are reproducible.
+set.seed(2026)
+# Start with 50 refits for a quick run. Increase this to 500 for practice.
+reps <- 50
+# Reserve space for the change in RMSE from each refit.
+penalties <- numeric(reps)
+# Repeat the sample, refit and comparison for each cell in the vector.
+for (i in seq_along(penalties)) {
+  # Draw development rows with replacement.
+  index <- sample.int(nrow(train), replace = TRUE)
+  # Use the drawn rows as this repeat's training data.
+  sample_rows <- train[index, ]
+  # Refit ordinary least squares on the sample.
+  refit <- lm(formula, data = sample_rows)
+  # Predict in the bootstrap sample used for this fit.
+  boot_prediction <- predict(refit, newdata = sample_rows)
+  # Predict the original development rows with the same fit.
+  original_prediction <- predict(refit, newdata = train)
+  # Calculate this fit's error on its bootstrap sample.
+  boot_error <- sqrt(mean((sample_rows[[outcome]] - boot_prediction)^2))
+  # Calculate this fit's error on the original records.
+  original_error <- sqrt(mean((train[[outcome]] - original_prediction)^2))
+  # Save the increase in error from this repeat.
+  penalties[i] <- original_error - boot_error
+}
+# Add the average increase to apparent error for optimism correction.
+corrected <- apparent + mean(penalties)
+# Compare the starting and corrected values.
+print(c(apparent = apparent, corrected = corrected))
+```
+
+#### Step 6. Hold one hospital out of model fitting
+
+```r
+# Choose the first available hospital label as a demonstration.
+site <- sort(unique(train$site))[1]
+# Keep that hospital's rows for evaluation.
+held_site <- train[train$site == site, ]
+# Keep all other hospitals for fitting.
+other_sites <- train[train$site != site, ]
+# Learn the model from those other hospitals.
+site_model <- lm(formula, data = other_sites)
+# Apply it to the hospital that was left out.
+site_prediction <- predict(site_model, newdata = held_site)
+# Report that hospital's RMSE.
+print(sqrt(mean((held_site[[outcome]] - site_prediction)^2)))
 ```
 
 ### Python
 
+#### Step 1. Load the teaching cohort
+
 ```python
-"""Internal validation for continuous outcomes.
+# Load pandas so Python can work with a table of patient records.
+import pandas as pd
+# Store the CSV as a data frame called df. Each row is one pregnancy.
+df = pd.read_csv("data/cpm_pregnancy_cohort.csv")
+```
 
-Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-Python 3.12.16. Timing: seconds for tables, minutes for resampling or tuning.
-Run from the Quarto project folder.
-"""
-from cpm_examples import main
+#### Step 2. Choose the outcome and predictors
 
-if __name__ == "__main__":
-    main("b05")
+```python
+# Use measured 2-hour glucose in mmol/L as the continuous outcome.
+outcome = "ogtt_2h"
+# Use three measurements available at booking as predictors.
+predictors = ["age", "bmi", "fpg_booking"]
+
+# Keep rows with the outcome, all three inputs and a known booking year.
+df = df.dropna(subset=[outcome, *predictors, "booking_year"]).copy()
+# Write the model formula as outcome ~ predictor + predictor + predictor.
+formula = f"{outcome} ~ {' + '.join(predictors)}"
+```
+
+#### Step 3. Fit the model in the earlier years
+
+```python
+# Import the formula interface for fitting regression models.
+import statsmodels.formula.api as smf
+# Select early bookings as the development data.
+train = df.loc[df["booking_year"] <= 2022].copy()
+# Fit ordinary least squares using only the development data.
+model = smf.ols(formula, data=train).fit()
+```
+
+#### Step 4. Measure apparent RMSE on the development rows
+
+```python
+# Import NumPy to average squared prediction errors.
+import numpy as np
+# Apply the fitted model to the records it was trained on.
+train_prediction = model.predict(train)
+# Calculate apparent RMSE. It can look optimistic because these are training rows.
+apparent = np.sqrt(np.mean((train[outcome] - train_prediction) ** 2))
+# Read the starting value before adjusting for overfitting.
+print("Apparent RMSE:", apparent)
+```
+
+#### Step 5. Resample patients, refit and estimate optimism
+
+```python
+# Start with 50 refits for a quick run. Increase this to 500 for practice.
+reps = 50
+# Start with an empty list of differences in RMSE.
+penalties = []
+# Use a different reproducible seed each time.
+for repeat in range(reps):
+    # Draw the same number of records with replacement from development.
+    sample = train.sample(n=len(train), replace=True, random_state=2026 + repeat)
+    # Refit ordinary least squares on this bootstrap sample.
+    refit = smf.ols(formula, data=sample).fit()
+    # Measure how well the refit predicts its own bootstrap sample.
+    boot_error = np.sqrt(np.mean((sample[outcome] - refit.predict(sample)) ** 2))
+    # Measure the same refit on the original development records.
+    original_error = np.sqrt(np.mean((train[outcome] - refit.predict(train)) ** 2))
+    # Record the increase in error when moving back to the original records.
+    penalties.append(original_error - boot_error)
+# Add the average increase to apparent error for optimism correction.
+corrected = apparent + np.mean(penalties)
+# Compare the starting and corrected values.
+print("Optimism-corrected RMSE:", corrected)
+```
+
+#### Step 6. Hold one hospital out of model fitting
+
+```python
+# Choose the first available hospital label as a demonstration.
+site = sorted(train["site"].unique())[0]
+# Keep that hospital's rows for evaluation.
+held_site = train.loc[train["site"] == site]
+# Keep all other hospitals for fitting.
+other_sites = train.loc[train["site"] != site]
+# Learn the model from those other hospitals.
+site_model = smf.ols(formula, data=other_sites).fit()
+# Predict and measure RMSE at the hospital that was left out.
+print(site, np.sqrt(np.mean((held_site[outcome] - site_model.predict(held_site)) ** 2)))
 ```
 
 ::::
 
-### Downloads
+**Run all steps.** [Stata walkthrough](../scripts/b05-continuous-internal-validation-walkthrough.do) · [R walkthrough](../scripts/b05-continuous-internal-validation-walkthrough.R) · [Python walkthrough](../scripts/b05-continuous-internal-validation-walkthrough.py)
 
-- [Stata do-file](../scripts/b05-continuous-internal-validation.do)
-- [R script](../scripts/b05-continuous-internal-validation.R)
-- [Python script](../scripts/b05-continuous-internal-validation.py)
-- [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+**Check your result.** The optimism correction adds the average increase in RMSE. Repeat with 500 refits to reduce the Monte Carlo variation of the walkthrough.
 
 ## What you should see
+
+The tables below report the full worked analysis and its sensitivity checks.
 
 | Metric | Apparent | Optimism | Corrected |
 | --- | ---: | ---: | ---: |
@@ -110,6 +352,19 @@ if __name__ == "__main__":
 
 [Download the full table](../outputs/ogtt_2h-optimism.csv). [Leave-one-site-out validation](../outputs/ogtt_2h-leave-site-out.csv). [Leave-one-year-out evaluation](../outputs/ogtt_2h-leave-year-out.csv). [Random-effects summary by site](../outputs/ogtt_2h-site-synthesis.csv).
 
+::: {#side-by-side-command-map .callout-note collapse="true"}
+## Reproduce the full results
+
+Run these commands from the course folder to regenerate the larger benchmark analysis. The full Stata workflow uses PyStata. R A8 and B4 use the shared comparison engine for the full analysis [@courseimplementation; @statapython].
+
+| Task | Stata | R | Python |
+|---|---|---|---|
+| Run the example for 2-hour glucose | `do scripts/b05-continuous-internal-validation.do ogtt_2h` | `Rscript scripts/b05-continuous-internal-validation.R ogtt_2h` | `python scripts/b05-continuous-internal-validation.py --outcome ogtt_2h` |
+
+: Entry points for the same example [@statapython; @rmanual; @pythondocs]
+
+[Full Stata script](../scripts/b05-continuous-internal-validation.do) · [Full R script](../scripts/b05-continuous-internal-validation.R) · [Full Python script](../scripts/b05-continuous-internal-validation.py) · [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+:::
 
 ## Scenario switches
 
@@ -118,7 +373,7 @@ Compare RMSE on the apparent, corrected and held-out hospital assessments. [@cou
 ## Troubleshooting
 
 - If the analysis CSV cannot be found, reopen your terminal or statistical editor in the Quarto project directory [@cpmtutorial2026].
-- Check the software versions and package installation in [Set-up](../setup.qmd). For Stata’s bridge, use `python query` to confirm the course environment [@statapython; @cpmtutorial2026].
+- Check software versions and package installation in [Set-up](../setup.qmd). The full Stata replication uses PyStata. Use `python query` to check that environment [@statapython; @cpmtutorial2026].
 - If a fit reports separation or imputation failure, check the training sample, predictor coding and event counts before comparing results [@puhr2017; @vanbuuren2018].
 
 ## Write it up
@@ -133,9 +388,9 @@ Record the decisions and results from this step in the [reporting and appraisal 
 
 ## Further reading
 
-- [@steyerberg2001]
-- [@steyerberg2016]
-- [@vancalster2025]
+- [Internal validation of predictive models: efficiency of some procedures for logistic regression analysis](<https://doi.org/10.1016/S0895-4356(01)00341-9>) (2001) [@steyerberg2001].
+- [Prediction models need appropriate internal, internal-external, and external validation](<https://doi.org/10.1016/j.jclinepi.2015.04.005>) (2016) [@steyerberg2016].
+- [Evaluation of performance measures in predictive artificial intelligence models to support medical decisions: Overview and guidance](<https://doi.org/10.1016/j.landig.2025.100916>) (2025) [@vancalster2025].
 
 ## Check your understanding
 

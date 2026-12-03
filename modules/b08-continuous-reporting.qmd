@@ -47,10 +47,10 @@ Record the decisions and results from this step in the [reporting and appraisal 
 
 ## Further reading
 
-- [@collins2024]
-- [@moons2025]
-- [@archer2021]
-- [@riley2025bmj]
+- [TRIPOD+AI statement: updated guidance for reporting clinical prediction models that use regression or machine learning methods](<https://doi.org/10.1136/bmj-2023-078378>) (2024) [@collins2024].
+- [PROBAST+AI: an updated quality, risk of bias, and applicability assessment tool for prediction models using regression or artificial intelligence methods](<https://doi.org/10.1136/bmj-2024-082505>) (2025) [@moons2025].
+- [Minimum sample size for external validation of a clinical prediction model with a continuous outcome](<https://doi.org/10.1002/sim.8766>) (2021) [@archer2021].
+- [Uncertainty of risk estimates from clinical prediction models](<https://doi.org/10.1136/bmj-2024-080749>) (2025) [@riley2025bmj].
 
 ## Check your understanding
 

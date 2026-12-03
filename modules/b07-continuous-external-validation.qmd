@@ -33,70 +33,326 @@ Report original and updated model versions with their distinct evaluation sample
 Choosing the update strategy after inspecting the final held-out year lets those records influence the model. Keep 2024 separate for assessing the new predictions and intervals [@riley2024part2; @archer2021].
 :::
 
-## Side-by-side command map
-
-Run these commands from the directory containing `_quarto.yml`. Stata uses the configured course Python environment for the shared validation calculations. R uses native code for the benchmarks, resampling and updating, with the shared comparison engine in A8 and B4 [@courseimplementation; @statapython].
-
-| Task | Stata | R | Python |
-|---|---|---|---|
-| Run the example for 2-hour glucose | `do scripts/b07-continuous-external-validation.do ogtt_2h` | `Rscript scripts/b07-continuous-external-validation.R ogtt_2h` | `python scripts/b07-continuous-external-validation.py --outcome ogtt_2h` |
-
-: Entry points for the same example [@archer2021; @courseimplementation]
-
 ## Code
+
+This walkthrough uses three booking measurements and complete records to teach the calculation for 2-hour glucose. The full worked results below use the course benchmark with additional predictors. Plan a precision target, then fit through 2022, estimate a new calibration equation in 2023, and compare both versions in 2024.
+
+Run from the folder that contains `_quarto.yml`. In R or Python, run the numbered blocks in order in the same session. In Stata, paste the blocks in order into one do-file and run it together.
 
 :::: {.panel-tabset group="language"}
 
 ### Stata
 
+#### Step 1. Plan the validation sample size
+
 ```stata
-* External validation and updating for continuous outcomes
-* Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-* Run from the Quarto project folder. Stata 18/19 with course Python.
-* Timing: seconds for tables, several minutes for resampling or tuning.
-args outcome reps
-do "scripts/cpm-course.do" "b07" "`outcome'" "`reps'"
+* Assume 30% of glucose variance is explained and calibration slope is 1.
+scalar planned_r2 = .30
+* Use an anticipated marginal glucose SD of 1.45 mmol/L.
+scalar outcome_sd = 1.45
+* Target this R-squared precision (equation 7).
+scalar n_r2 = ceil(4 * planned_r2 * (1 - planned_r2)^2 / .0255^2)
+* Target an approximate mean error half-width of 0.10 mmol/L (equation 10).
+scalar n_mean = ceil(outcome_sd^2 * (1 - planned_r2) / (.10 / 1.96)^2)
+* Target an approximate slope half-width of 0.10 (equation 13).
+scalar n_slope = ceil((1 - planned_r2) / (planned_r2 * .051^2) + 1)
+* Start the residual variance calculation with two degrees of freedom.
+scalar df_residual = 2
+* Increase the degrees of freedom until the required margin is met (equation 14).
+while sqrt(max(invchi2(df_residual,.975)/df_residual, df_residual/invchi2(df_residual,.025))) > 1.10 {
+    * Try the next larger validation sample size.
+    scalar df_residual = df_residual + 1
+}
+* Account for the intercept and slope when converting degrees of freedom to n.
+scalar n_variance = df_residual + 2
+* Take the largest requirement so that all four criteria are met.
+display "Minimum validation N = " max(n_r2, n_mean, n_slope, n_variance)
+```
+
+#### Step 2. Load the teaching cohort
+
+```stata
+* Save any dataset open in Stata before replacing it with the teaching cohort.
+import delimited using "data/cpm_pregnancy_cohort.csv", clear varnames(1) asdouble
+```
+
+#### Step 3. Choose the outcome and predictors
+
+```stata
+* Use measured 2-hour glucose in mmol/L as the continuous outcome.
+local outcome ogtt_2h
+* Save the names of three measurements available at booking.
+local predictors age bmi fpg_booking
+
+* Count missing values across the outcome, inputs and booking year.
+egen byte missing_count = rowmiss(`outcome' `predictors' booking_year)
+* Keep rows where the required values are all available.
+keep if missing_count == 0
+```
+
+#### Step 4. Fit the model in the earlier years
+
+```stata
+* Fit ordinary least squares to bookings up to 2022.
+regress `outcome' `predictors' if booking_year <= 2022
+```
+
+#### Step 5. Use 2023 to update the mean, slope and residual spread
+
+```stata
+* Obtain means and individual forecast errors from the earlier model.
+predict double locked if booking_year >= 2023, xb
+* Obtain its standard errors for individual predictions in the final year.
+predict double locked_se if booking_year == 2024, stdf
+* Save half-widths before replacing the earlier fit with a new one.
+generate double locked_half = invttail(e(df_r), .025) * locked_se if booking_year == 2024
+* Read the residual SD from the original fit.
+display "Original residual SD: " e(rmse)
+* Estimate a new intercept, slope and residual SD in the update sample only.
+regress `outcome' locked if booking_year == 2023
+* Read the residual SD from the update sample.
+display "Updated residual SD: " e(rmse)
+```
+
+#### Step 6. Compare both versions on the reserved 2024 patients
+
+```stata
+* Use the 2023 recalibration equation to adjust each 2024 prediction.
+predict double revised if booking_year == 2024, xb
+* Obtain standard errors for individual predictions from the calibration fit.
+predict double revised_se if booking_year == 2024, stdf
+* Calculate the half-width of each updated interval.
+generate double revised_half = invttail(e(df_r), .025) * revised_se if booking_year == 2024
+* Keep the same final-year sample for both checks.
+keep if booking_year == 2024
+* Go through the original and updated predictions.
+foreach model in locked revised {
+    * Square the prediction errors for the RMSE.
+    generate double squared_error = (`outcome' - `model')^2
+    * Read the average squared error.
+    quietly summarize squared_error, meanonly
+    * Report RMSE in mmol/L.
+    display "`model' RMSE: " sqrt(r(mean))
+    * Show whether each observation is within its interval.
+    generate byte covered = abs(`outcome' - `model') <= `model'_half
+    * Read the average coverage across final-year records.
+    summarize covered
+    * Clear temporary error columns before comparing the next version.
+    drop squared_error covered
+}
 ```
 
 ### R
 
+#### Step 1. Plan the validation sample size
+
 ```r
-# External validation and updating for continuous outcomes
-# Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-# R 4.5.0 for the core worked examples. Run from the Quarto project folder.
-# Timing: seconds for tables, several minutes for resampling or tuning.
-source("scripts/cpm-course.R")
-arguments <- commandArgs(trailingOnly = TRUE)
-outcome <- if (length(arguments) >= 1L) arguments[1] else NULL
-repetitions <- if (length(arguments) >= 2L) as.integer(arguments[2]) else 500L
-course_run("b07", outcome = outcome, reps = repetitions)
+# Assume 30% of glucose variance is explained and calibration slope is 1.
+r2 <- 0.30
+# Use an anticipated marginal glucose SD of 1.45 mmol/L.
+outcome_sd <- 1.45
+# Target this R-squared precision (equation 7).
+n_r2 <- ceiling(4 * r2 * (1 - r2)^2 / 0.0255^2)
+# Target an approximate mean error half-width of 0.10 mmol/L (equation 10).
+n_mean <- ceiling(outcome_sd^2 * (1 - r2) / (0.10 / 1.96)^2)
+# Target an approximate slope half-width of 0.10 (equation 13).
+n_slope <- ceiling((1 - r2) / (r2 * 0.051^2) + 1)
+# Start at two residual degrees of freedom.
+df_residual <- 2L
+# Increase the degrees of freedom until the required margin is met (equation 14).
+while (sqrt(max(qchisq(.975, df_residual) / df_residual, df_residual / qchisq(.025, df_residual))) > 1.10) {
+  # Try the next larger validation sample size.
+  df_residual <- df_residual + 1L
+}
+# Account for the intercept and slope when converting degrees of freedom to n.
+n_variance <- df_residual + 2
+# Take the largest requirement so that all four criteria are met.
+print(c(minimum_validation_N = max(n_r2, n_mean, n_slope, n_variance)))
+```
+
+#### Step 2. Load the teaching cohort
+
+```r
+# Store the CSV as a data frame called df. Each row is one pregnancy.
+df <- read.csv("data/cpm_pregnancy_cohort.csv")
+```
+
+#### Step 3. Choose the outcome and predictors
+
+```r
+# Use measured 2-hour glucose in mmol/L as the continuous outcome.
+outcome <- "ogtt_2h"
+# Use three measurements available at booking as predictors.
+predictors <- c("age", "bmi", "fpg_booking")
+
+# Identify the columns required for this complete-case example.
+needed <- c(outcome, predictors, "booking_year")
+# Keep only rows with complete values for those columns.
+df <- df[complete.cases(df[needed]), ]
+# Build the model formula from the outcome and predictor names.
+formula <- reformulate(predictors, response = outcome)
+```
+
+#### Step 4. Fit the model in the earlier years
+
+```r
+# Select early bookings as the development data.
+train <- df[df$booking_year <= 2022, ]
+# Reserve all 2023–2024 rows for evaluating the locked model.
+test <- df[df$booking_year >= 2023, ]
+
+# Fit ordinary least squares using only the development data.
+model <- lm(formula, data = train)
+```
+
+#### Step 5. Use 2023 to update the mean, slope and residual spread
+
+```r
+# Keep the mean predictions from the original model for the later patients.
+test$locked <- predict(model, newdata = test)
+# Make the 2023 records the update sample.
+update <- test[test$booking_year == 2023, ]
+# Keep 2024 for the final comparison.
+final <- test[test$booking_year == 2024, ]
+# Estimate a new intercept, slope and residual SD in the update sample only.
+recalibrated <- lm(reformulate("locked", response = outcome), data = update)
+# Compare the original residual SD with the one learned in 2023.
+print(c(original_SD = sigma(model), updated_SD = sigma(recalibrated)))
+```
+
+#### Step 6. Compare both versions on the reserved 2024 patients
+
+```r
+# Read the 2024 outcomes that will be used to evaluate both models.
+observed <- final[[outcome]]
+# Predict the final-year means and intervals using the original fit.
+original <- predict(model, newdata = final, interval = "prediction")
+# Predict the final-year means and intervals using the 2023 update.
+revised <- predict(recalibrated, newdata = final, interval = "prediction")
+# Walk through the original and updated predictions.
+for (results in list(original, revised)) {
+  # Compute the root mean squared error on the original glucose scale.
+  rmse <- sqrt(mean((observed - results[, "fit"])^2))
+  # Check whether the individual intervals contain each patient's glucose.
+  covered <- observed >= results[, "lwr"] & observed <= results[, "upr"]
+  # Read the two metrics on the same held-out sample.
+  print(c(RMSE = rmse, coverage = mean(covered)))
+}
 ```
 
 ### Python
 
+#### Step 1. Plan the validation sample size
+
 ```python
-"""External validation and updating for continuous outcomes.
+# Import rounding and chi-square tools for Archer's four equations.
+from math import ceil, sqrt
+# The variance precision calculation uses chi-square quantiles.
+from scipy.stats import chi2
+# Assume 30% of glucose variance is explained and calibration slope is 1.
+r2 = 0.30
+# Use an anticipated marginal glucose SD of 1.45 mmol/L.
+outcome_sd = 1.45
+# Target this R-squared precision (equation 7).
+n_r2 = ceil(4 * r2 * (1 - r2)**2 / 0.0255**2)
+# Target an approximate mean error half-width of 0.10 mmol/L (equation 10).
+n_mean = ceil(outcome_sd**2 * (1 - r2) / (0.10 / 1.96)**2)
+# Target an approximate slope half-width of 0.10 (equation 13).
+n_slope = ceil((1 - r2) / (r2 * 0.051**2) + 1)
+# Start at two residual degrees of freedom for the precision calculation.
+df_residual = 2
+# Increase the degrees of freedom until the required margin is met (equation 14).
+while sqrt(max(chi2.ppf(0.975, df_residual) / df_residual, df_residual / chi2.ppf(0.025, df_residual))) > 1.10:
+    # Try the next larger validation sample size.
+    df_residual += 1
+# Account for the intercept and slope when converting degrees of freedom to n.
+n_variance = df_residual + 2
+# Take the largest requirement so that all four criteria are met.
+print("Minimum validation N:", max(n_r2, n_mean, n_slope, n_variance))
+```
 
-Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-Python 3.12.16. Timing: seconds for tables, minutes for resampling or tuning.
-Run from the Quarto project folder.
-"""
-from cpm_examples import main
+#### Step 2. Load the teaching cohort
 
-if __name__ == "__main__":
-    main("b07")
+```python
+# Load pandas so Python can work with a table of patient records.
+import pandas as pd
+# Store the CSV as a data frame called df. Each row is one pregnancy.
+df = pd.read_csv("data/cpm_pregnancy_cohort.csv")
+```
+
+#### Step 3. Choose the outcome and predictors
+
+```python
+# Use measured 2-hour glucose in mmol/L as the continuous outcome.
+outcome = "ogtt_2h"
+# Use three measurements available at booking as predictors.
+predictors = ["age", "bmi", "fpg_booking"]
+
+# Keep rows with the outcome, all three inputs and a known booking year.
+df = df.dropna(subset=[outcome, *predictors, "booking_year"]).copy()
+# Write the model formula as outcome ~ predictor + predictor + predictor.
+formula = f"{outcome} ~ {' + '.join(predictors)}"
+```
+
+#### Step 4. Fit the model in the earlier years
+
+```python
+# Import the formula interface for fitting regression models.
+import statsmodels.formula.api as smf
+# Select early bookings as the development data.
+train = df.loc[df["booking_year"] <= 2022].copy()
+# Reserve all 2023–2024 rows for evaluating the locked model.
+test = df.loc[df["booking_year"] >= 2023].copy()
+
+# Fit ordinary least squares using only the development data.
+model = smf.ols(formula, data=train).fit()
+```
+
+#### Step 5. Use 2023 to update the mean, slope and residual spread
+
+```python
+# Keep the mean predictions from the original model for the later patients.
+test["locked"] = model.predict(test)
+# Make the 2023 records the update sample.
+update = test.loc[test["booking_year"] == 2023]
+# Keep 2024 for the final comparison.
+final = test.loc[test["booking_year"] == 2024].copy()
+# Estimate a new intercept, slope and residual SD in the update sample only.
+recalibrated = smf.ols(f"{outcome} ~ locked", data=update).fit()
+# Compare the residual SD from the original fit with the one learned in 2023.
+print("Residual SDs:", model.mse_resid**0.5, recalibrated.mse_resid**0.5)
+```
+
+#### Step 6. Compare both versions on the reserved 2024 patients
+
+```python
+# Import NumPy for the prediction error calculations.
+import numpy as np
+# Read the 2024 outcomes that will be used to evaluate both models.
+observed = final[outcome]
+# Get original-model intervals labelled with the matching 2024 row IDs.
+original = model.get_prediction(final, row_labels=final.index).summary_frame(alpha=0.05)
+# Get updated-model intervals labelled with the same 2024 row IDs.
+revised = recalibrated.get_prediction(final, row_labels=final.index).summary_frame(alpha=0.05)
+# Compare both sets of predictions against the same outcomes.
+for label, results in [("Original", original), ("Updated", revised)]:
+    # Report the root mean squared error.
+    rmse = np.sqrt(np.mean((observed - results["mean"])**2))
+    # Report coverage of the individual prediction intervals.
+    coverage = observed.between(results["obs_ci_lower"], results["obs_ci_upper"]).mean()
+    # Display both metrics for this version.
+    print(label, "RMSE:", rmse, "coverage:", coverage)
 ```
 
 ::::
 
-### Downloads
+**Run all steps.** [Stata walkthrough](../scripts/b07-continuous-external-validation-walkthrough.do) · [R walkthrough](../scripts/b07-continuous-external-validation-walkthrough.R) · [Python walkthrough](../scripts/b07-continuous-external-validation-walkthrough.py)
 
-- [Stata do-file](../scripts/b07-continuous-external-validation.do)
-- [R script](../scripts/b07-continuous-external-validation.R)
-- [Python script](../scripts/b07-continuous-external-validation.py)
-- [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+**Check your result.** The worksheet requires 905 observations under the stated planning assumptions. The RMSE and coverage comparison uses only the 2024 patients for both versions.
 
 ## What you should see
+
+The tables below report the full worked analysis and its sensitivity checks.
 
 ### Validation sample size
 
@@ -126,6 +382,19 @@ With $r=0.30$, the four criteria require 905, 566, 899 and 235 observations. The
 
 [Download the full table](../outputs/ogtt_2h-external-update.csv). [Validation precision](../outputs/ogtt_2h-validation-precision.csv). [Leave-one-site-out validation](../outputs/ogtt_2h-leave-site-out.csv). [Updated residual sd](../outputs/ogtt_2h-updated-residual-sd.csv).
 
+::: {#side-by-side-command-map .callout-note collapse="true"}
+## Reproduce the full results
+
+Run these commands from the course folder to regenerate the larger benchmark analysis. The full Stata workflow uses PyStata. R A8 and B4 use the shared comparison engine for the full analysis [@courseimplementation; @statapython].
+
+| Task | Stata | R | Python |
+|---|---|---|---|
+| Run the example for 2-hour glucose | `do scripts/b07-continuous-external-validation.do ogtt_2h` | `Rscript scripts/b07-continuous-external-validation.R ogtt_2h` | `python scripts/b07-continuous-external-validation.py --outcome ogtt_2h` |
+
+: Entry points for the same example [@archer2021; @courseimplementation]
+
+[Full Stata script](../scripts/b07-continuous-external-validation.do) · [Full R script](../scripts/b07-continuous-external-validation.R) · [Full Python script](../scripts/b07-continuous-external-validation.py) · [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+:::
 
 ## Scenario switches
 
@@ -134,7 +403,7 @@ Compare the 2024 mean error before and after an update fitted only on 2023. [@co
 ## Troubleshooting
 
 - If the analysis CSV cannot be found, reopen your terminal or statistical editor in the Quarto project directory [@cpmtutorial2026].
-- Check the software versions and package installation in [Set-up](../setup.qmd). For Stata’s bridge, use `python query` to confirm the course environment [@statapython; @cpmtutorial2026].
+- Check software versions and package installation in [Set-up](../setup.qmd). The full Stata replication uses PyStata. Use `python query` to check that environment [@statapython; @cpmtutorial2026].
 - If a fit reports separation or imputation failure, check the training sample, predictor coding and event counts before comparing results [@puhr2017; @vanbuuren2018].
 
 ## Write it up
@@ -149,10 +418,10 @@ Record the decisions and results from this step in the [reporting and appraisal 
 
 ## Further reading
 
-- [@archer2021]
-- [@riley2024part2]
-- [@riley2024part3]
-- [@su2018]
+- [Minimum sample size for external validation of a clinical prediction model with a continuous outcome](<https://doi.org/10.1002/sim.8766>) (2021) [@archer2021].
+- [Evaluation of clinical prediction models (part 2): how to undertake an external validation study](<https://doi.org/10.1136/bmj-2023-074820>) (2024) [@riley2024part2].
+- [Evaluation of clinical prediction models (part 3): calculating the sample size required for an external validation study](<https://doi.org/10.1136/bmj-2023-074821>) (2024) [@riley2024part3].
+- [A review of statistical updating methods for clinical prediction models](<https://doi.org/10.1177/0962280215626466>) (2018) [@su2018].
 
 ## Check your understanding
 

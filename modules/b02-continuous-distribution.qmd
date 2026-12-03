@@ -33,70 +33,208 @@ Distinguish clinically plausible extremes from transcription errors. State which
 Dichotomising 2-hour glucose before modelling discards differences within the groups above and below the cut-off. Part B6 applies cut-offs to the predictive distribution [@royston2006; @riley2025bmj].
 :::
 
-## Side-by-side command map
-
-Run these commands from the directory containing `_quarto.yml`. Stata uses the configured course Python environment for the shared validation calculations. R uses native code for the benchmarks, resampling and updating, with the shared comparison engine in A8 and B4 [@courseimplementation; @statapython].
-
-| Task | Stata | R | Python |
-|---|---|---|---|
-| Run the example for 2-hour glucose | `do scripts/b02-continuous-distribution.do ogtt_2h` | `Rscript scripts/b02-continuous-distribution.R ogtt_2h` | `python scripts/b02-continuous-distribution.py --outcome ogtt_2h` |
-
-: Entry points for the same example [@statapython; @rmanual; @pythondocs]
-
 ## Code
+
+Look at the outcome distribution, then fit a small log-glucose example. The smearing factor uses residuals from the earlier fit to return a conditional mean to mmol/L.
+
+Run from the folder that contains `_quarto.yml`. In R or Python, run the numbered blocks in order in the same session. In Stata, paste the blocks in order into one do-file and run it together.
 
 :::: {.panel-tabset group="language"}
 
 ### Stata
 
+#### Step 1. Load the teaching cohort
+
 ```stata
-* Outcome distribution and preparation
-* Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-* Run from the Quarto project folder. Stata 18/19 with course Python.
-* Timing: seconds for tables, several minutes for resampling or tuning.
-args outcome reps
-do "scripts/cpm-course.do" "b02" "`outcome'" "`reps'"
+* Save any dataset open in Stata before replacing it with the teaching cohort.
+import delimited using "data/cpm_pregnancy_cohort.csv", clear varnames(1) asdouble
+```
+
+#### Step 2. Choose the outcome and predictors
+
+```stata
+* Use measured 2-hour glucose in mmol/L as the continuous outcome.
+local outcome ogtt_2h
+* Save the names of three measurements available at booking.
+local predictors age bmi fpg_booking
+
+* Count missing values across the outcome, inputs and booking year.
+egen byte missing_count = rowmiss(`outcome' `predictors' booking_year)
+* Keep rows where the required values are all available.
+keep if missing_count == 0
+```
+
+#### Step 3. Inspect the distribution and check that values are positive
+
+```stata
+* Summarise skewness, median and range in the data.
+summarize `outcome', detail
+* Check the domain before taking a logarithm.
+assert `outcome' > 0
+* Plot counts on the original glucose scale.
+histogram `outcome', bin(30) frequency xtitle("2-hour glucose (mmol/L)")
+```
+
+#### Step 4. Fit on the log scale and back-transform the mean
+
+```stata
+* Save the log of the observed 2-hour glucose as a separate column.
+generate double log_glucose = log(`outcome')
+* Fit the log-scale equation on bookings through 2022.
+regress log_glucose `predictors' if booking_year <= 2022
+* Obtain residuals for the earlier data only.
+predict double residual if e(sample), residuals
+* Exponentiate each training residual for the smearing calculation.
+generate double exp_residual = exp(residual) if e(sample)
+* Calculate the mean exponentiated residual.
+quietly summarize exp_residual, meanonly
+* Save that mean as the smearing factor learned in the earlier years.
+scalar smear = r(mean)
+* Predict log glucose for the later records.
+predict double log_prediction if booking_year >= 2023, xb
+* Exponentiate the prediction and rescale it to estimate the conditional mean.
+generate double predicted_glucose = exp(log_prediction) * smear if booking_year >= 2023
+* Retain the later records for inspection.
+keep if booking_year >= 2023
+* Show five predictions next to the observed 2-hour measurements.
+list id `outcome' predicted_glucose in 1/5
 ```
 
 ### R
 
+#### Step 1. Load the teaching cohort
+
 ```r
-# Outcome distribution and preparation
-# Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-# R 4.5.0 for the core worked examples. Run from the Quarto project folder.
-# Timing: seconds for tables, several minutes for resampling or tuning.
-source("scripts/cpm-course.R")
-arguments <- commandArgs(trailingOnly = TRUE)
-outcome <- if (length(arguments) >= 1L) arguments[1] else NULL
-repetitions <- if (length(arguments) >= 2L) as.integer(arguments[2]) else 500L
-course_run("b02", outcome = outcome, reps = repetitions)
+# Store the CSV as a data frame called df. Each row is one pregnancy.
+df <- read.csv("data/cpm_pregnancy_cohort.csv")
+```
+
+#### Step 2. Choose the outcome and predictors
+
+```r
+# Use measured 2-hour glucose in mmol/L as the continuous outcome.
+outcome <- "ogtt_2h"
+# Use three measurements available at booking as predictors.
+predictors <- c("age", "bmi", "fpg_booking")
+
+# Identify the columns required for this complete-case example.
+needed <- c(outcome, predictors, "booking_year")
+# Keep only rows with complete values for those columns.
+df <- df[complete.cases(df[needed]), ]
+# Build the model formula from the outcome and predictor names.
+formula <- reformulate(predictors, response = outcome)
+```
+
+#### Step 3. Inspect the distribution and check that values are positive
+
+```r
+# Read the outcome values from the complete records.
+glucose <- df[[outcome]]
+# Summarise the median, mean and range in mmol/L.
+print(summary(glucose))
+# Check the domain before taking a logarithm.
+stopifnot(all(glucose > 0))
+# Plot the glucose distribution in its original units.
+hist(glucose, breaks = 30, xlab = "2-hour glucose (mmol/L)", main = "")
+```
+
+#### Step 4. Fit on the log scale and back-transform the mean
+
+```r
+# Save the log of the observed 2-hour glucose as a separate column.
+df$log_glucose <- log(df[[outcome]])
+# Use bookings through 2022 to learn the equation.
+train <- df[df$booking_year <= 2022, ]
+# Keep 2023–2024 separate for applying it.
+test <- df[df$booking_year >= 2023, ]
+# Fit a linear model with log glucose as the response.
+model <- lm(log_glucose ~ age + bmi + fpg_booking, data = train)
+# Average exponentiated training residuals to obtain Duan's smearing factor.
+smear <- mean(exp(residuals(model)))
+# Exponentiate the predictions and rescale to estimate the conditional mean.
+test$predicted_glucose <- exp(predict(model, newdata = test)) * smear
+# Show five predictions next to the observed 2-hour measurements.
+print(head(test[c("id", outcome, "predicted_glucose")], 5))
 ```
 
 ### Python
 
+#### Step 1. Load the teaching cohort
+
 ```python
-"""Outcome distribution and preparation.
+# Load pandas so Python can work with a table of patient records.
+import pandas as pd
+# Store the CSV as a data frame called df. Each row is one pregnancy.
+df = pd.read_csv("data/cpm_pregnancy_cohort.csv")
+```
 
-Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-Python 3.12.16. Timing: seconds for tables, minutes for resampling or tuning.
-Run from the Quarto project folder.
-"""
-from cpm_examples import main
+#### Step 2. Choose the outcome and predictors
 
-if __name__ == "__main__":
-    main("b02")
+```python
+# Use measured 2-hour glucose in mmol/L as the continuous outcome.
+outcome = "ogtt_2h"
+# Use three measurements available at booking as predictors.
+predictors = ["age", "bmi", "fpg_booking"]
+
+# Keep rows with the outcome, all three inputs and a known booking year.
+df = df.dropna(subset=[outcome, *predictors, "booking_year"]).copy()
+# Write the model formula as outcome ~ predictor + predictor + predictor.
+formula = f"{outcome} ~ {' + '.join(predictors)}"
+```
+
+#### Step 3. Inspect the distribution and check that values are positive
+
+```python
+# Import plotting functions.
+import matplotlib.pyplot as plt
+# Read this outcome column without missing values since the previous step kept complete cases.
+glucose = df[outcome]
+# Summarise its spread, median and range in mmol/L.
+print(glucose.describe())
+# Report whether the distribution is asymmetric.
+print("Skewness:", glucose.skew())
+# Check the domain before taking a logarithm.
+assert glucose.gt(0).all()
+# Plot counts in 30 intervals of glucose.
+plt.hist(glucose, bins=30)
+# Label the horizontal scale with its measurement unit.
+plt.xlabel("2-hour glucose (mmol/L)")
+# Show the plot.
+plt.show()
+```
+
+#### Step 4. Fit on the log scale and back-transform the mean
+
+```python
+# Import log and exponential operations.
+import numpy as np
+# Import the formula interface for linear regression.
+import statsmodels.formula.api as smf
+# Save the log of the observed 2-hour glucose as a separate column.
+df["log_glucose"] = np.log(df[outcome])
+# Use bookings through 2022 to learn the equation.
+train = df.loc[df["booking_year"] <= 2022]
+# Keep 2023–2024 separate for applying it.
+test = df.loc[df["booking_year"] >= 2023].copy()
+# Fit a linear model with log glucose as the response.
+model = smf.ols("log_glucose ~ age + bmi + fpg_booking", data=train).fit()
+# Average exponentiated training residuals to obtain Duan's smearing factor.
+smear = np.exp(model.resid).mean()
+# Exponentiate the predicted log values and adjust them to estimate the original-scale mean.
+test["predicted_glucose"] = np.exp(model.predict(test)) * smear
+# Show five predictions next to the observed 2-hour measurements.
+print(test[["id", outcome, "predicted_glucose"]].head())
 ```
 
 ::::
 
-### Downloads
+**Run all steps.** [Stata walkthrough](../scripts/b02-continuous-distribution-walkthrough.do) · [R walkthrough](../scripts/b02-continuous-distribution-walkthrough.R) · [Python walkthrough](../scripts/b02-continuous-distribution-walkthrough.py)
 
-- [Stata do-file](../scripts/b02-continuous-distribution.do)
-- [R script](../scripts/b02-continuous-distribution.R)
-- [Python script](../scripts/b02-continuous-distribution.py)
-- [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+**Check your result.** Both the observed and back-transformed predicted glucose values are in mmol/L. A single smearing factor assumes a similar log-residual distribution across the prediction range.
 
 ## What you should see
+
+The tables below report the full worked analysis and its sensitivity checks.
 
 | Records | Mean | Sd | Skewness | Median | Smearing factor |
 | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -108,6 +246,19 @@ if __name__ == "__main__":
 
 ![Distribution of measured 2-hour glucose in mmol/L](../outputs/ogtt_2h-histogram.svg){fig-alt='Distribution of measured 2-hour glucose in mmol/L'}
 
+::: {#side-by-side-command-map .callout-note collapse="true"}
+## Reproduce the full results
+
+Run these commands from the course folder to regenerate the larger benchmark analysis. The full Stata workflow uses PyStata. R A8 and B4 use the shared comparison engine for the full analysis [@courseimplementation; @statapython].
+
+| Task | Stata | R | Python |
+|---|---|---|---|
+| Run the example for 2-hour glucose | `do scripts/b02-continuous-distribution.do ogtt_2h` | `Rscript scripts/b02-continuous-distribution.R ogtt_2h` | `python scripts/b02-continuous-distribution.py --outcome ogtt_2h` |
+
+: Entry points for the same example [@statapython; @rmanual; @pythondocs]
+
+[Full Stata script](../scripts/b02-continuous-distribution.do) · [Full R script](../scripts/b02-continuous-distribution.R) · [Full Python script](../scripts/b02-continuous-distribution.py) · [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+:::
 
 ## Scenario switches
 
@@ -116,7 +267,7 @@ Compare the log-scale model’s original-scale mean with and without smearing. [
 ## Troubleshooting
 
 - If the analysis CSV cannot be found, reopen your terminal or statistical editor in the Quarto project directory [@cpmtutorial2026].
-- Check the software versions and package installation in [Set-up](../setup.qmd). For Stata’s bridge, use `python query` to confirm the course environment [@statapython; @cpmtutorial2026].
+- Check software versions and package installation in [Set-up](../setup.qmd). The full Stata replication uses PyStata. Use `python query` to check that environment [@statapython; @cpmtutorial2026].
 - If a fit reports separation or imputation failure, check the training sample, predictor coding and event counts before comparing results [@puhr2017; @vanbuuren2018].
 
 ## Write it up
@@ -131,9 +282,9 @@ Record the decisions and results from this step in the [reporting and appraisal 
 
 ## Further reading
 
-- [@duan1983]
-- [@harrell2015]
-- [@royston2006]
+- [Smearing estimate: a nonparametric retransformation method](<https://doi.org/10.1080/01621459.1983.10478017>) (1983) [@duan1983].
+- [Regression Modeling Strategies](<https://doi.org/10.1007/978-3-319-19425-7>) (2015) [@harrell2015].
+- [Dichotomizing continuous predictors in multiple regression: a bad idea](<https://doi.org/10.1002/sim.2331>) (2006) [@royston2006].
 
 ## Check your understanding
 

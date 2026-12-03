@@ -33,70 +33,194 @@ Fit the full prespecified set. Plot partial effects with other predictors held f
 Screening predictors by univariable p-value can discard information that matters in the full model. Repeat any outcome-driven selection within each resample [@heinze2018; @steyerberg2001].
 :::
 
-## Side-by-side command map
-
-Run these commands from the directory containing `_quarto.yml`. Stata uses the configured course Python environment for the shared validation calculations. R uses native code for the benchmarks, resampling and updating, with the shared comparison engine in A8 and B4 [@courseimplementation; @statapython].
-
-| Task | Stata | R | Python |
-|---|---|---|---|
-| Run the example for GDM (common) | `do scripts/a06-predictors.do gdm` | `Rscript scripts/a06-predictors.R gdm` | `python scripts/a06-predictors.py --outcome gdm` |
-
-: Entry points for the same example [@statapython; @rmanual; @pythondocs]
-
 ## Code
+
+Keep age and booking fasting glucose linear and use two terms to let the BMI relationship bend. The same three pre-specified knots, 20, 27 and 38 kg/m², define the curve in all three languages.
+
+Run from the folder that contains `_quarto.yml`. In R or Python, run the numbered blocks in order in the same session. In Stata, paste the blocks in order into one do-file and run it together.
 
 :::: {.panel-tabset group="language"}
 
 ### Stata
 
+#### Step 1. Load the teaching cohort
+
 ```stata
-* Predictors and functional form
-* Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-* Run from the Quarto project folder. Stata 18/19 with course Python.
-* Timing: seconds for tables, several minutes for resampling or tuning.
-args outcome reps
-do "scripts/cpm-course.do" "a06" "`outcome'" "`reps'"
+* Save any dataset open in Stata before replacing it with the teaching cohort.
+import delimited using "data/cpm_pregnancy_cohort.csv", clear varnames(1) asdouble
+```
+
+#### Step 2. Choose the outcome and predictors
+
+```stata
+* Use GDM status as the outcome. A value of 1 is an event and 0 is no event.
+local outcome gdm
+* Save the names of three measurements available at booking.
+local predictors age bmi fpg_booking
+
+* Count missing values across the outcome, inputs and booking year.
+egen byte missing_count = rowmiss(`outcome' `predictors' booking_year)
+* Keep rows where the required values are all available.
+keep if missing_count == 0
+```
+
+#### Step 3. Compare linear BMI with a restricted cubic spline
+
+```stata
+* Fit a logistic model with a single linear BMI term in the development data.
+logit `outcome' `predictors' if booking_year <= 2022
+* The model degrees of freedom count the predictor terms.
+display e(df_m)
+* Create two restricted cubic spline columns using the stated knots.
+mkspline bmi_spline = bmi, cubic knots(20 27 38)
+* Fit the spline model on the same development records.
+logit gdm age bmi_spline1 bmi_spline2 fpg_booking if booking_year <= 2022
+* Confirm the spline model uses one extra predictor term.
+display e(df_m)
+```
+
+#### Step 4. Inspect predictions at different BMI values
+
+```stata
+* Save the current data so they can be restored after the demonstration.
+preserve
+* Select three rows to hold the three invented profiles.
+keep in 1/3
+* Hold age constant at 30 years.
+replace age = 30
+* Give the three profiles different BMI values.
+replace bmi = 20 in 1
+* Set the second profile at the middle knot.
+replace bmi = 27 in 2
+* Set the third profile at the upper knot.
+replace bmi = 38 in 3
+* Hold fasting glucose constant at 4.8 mmol/L.
+replace fpg_booking = 4.8
+* Remove the old spline columns before applying the same basis to the new BMI values.
+drop bmi_spline1 bmi_spline2
+* Recreate the spline columns with the original knots.
+mkspline bmi_spline = bmi, cubic knots(20 27 38)
+* Apply the fitted spline model to obtain one probability per profile.
+predict double risk, pr
+* Inspect the effect of changing only BMI on the predicted risk.
+list bmi risk
+* Return to the original teaching data held in memory.
+restore
 ```
 
 ### R
 
+#### Step 1. Load the teaching cohort
+
 ```r
-# Predictors and functional form
-# Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-# R 4.5.0 for the core worked examples. Run from the Quarto project folder.
-# Timing: seconds for tables, several minutes for resampling or tuning.
-source("scripts/cpm-course.R")
-arguments <- commandArgs(trailingOnly = TRUE)
-outcome <- if (length(arguments) >= 1L) arguments[1] else NULL
-repetitions <- if (length(arguments) >= 2L) as.integer(arguments[2]) else 500L
-course_run("a06", outcome = outcome, reps = repetitions)
+# Store the CSV as a data frame called df. Each row is one pregnancy.
+df <- read.csv("data/cpm_pregnancy_cohort.csv")
+```
+
+#### Step 2. Choose the outcome and predictors
+
+```r
+# Use GDM status as the outcome. A value of 1 is an event and 0 is no event.
+outcome <- "gdm"
+# Use three measurements available at booking as predictors.
+predictors <- c("age", "bmi", "fpg_booking")
+
+# Identify the columns required for this complete-case example.
+needed <- c(outcome, predictors, "booking_year")
+# Keep only rows with complete values for those columns.
+df <- df[complete.cases(df[needed]), ]
+# Build the model formula from the outcome and predictor names.
+formula <- reformulate(predictors, response = outcome)
+```
+
+#### Step 3. Compare linear BMI with a restricted cubic spline
+
+```r
+# Restrict this modelling exercise to the development years.
+train <- df[df$booking_year <= 2022, ]
+# Fit a logistic model with one linear term for BMI.
+linear <- glm(formula, data = train, family = binomial())
+# Write a natural cubic spline with one interior knot and two boundary knots.
+spline_formula <- gdm ~ age + splines::ns(bmi, knots = 27, Boundary.knots = c(20, 38)) + fpg_booking
+# Fit the spline model on the same rows as the linear model.
+spline <- glm(spline_formula, data = train, family = binomial())
+# Compare how many predictor coefficients the two fits have.
+print(c(linear = length(coef(linear)) - 1, spline = length(coef(spline)) - 1))
+```
+
+#### Step 4. Inspect predictions at different BMI values
+
+```r
+# Give three invented patients the same age and glucose but different BMIs.
+profiles <- data.frame(age = 30, bmi = c(20, 27, 38), fpg_booking = 4.8)
+# Apply the spline model to the example profiles.
+profiles$risk <- predict(spline, newdata = profiles, type = "response")
+# Print the BMI values and corresponding predicted probabilities.
+print(profiles[c("bmi", "risk")])
 ```
 
 ### Python
 
+#### Step 1. Load the teaching cohort
+
 ```python
-"""Predictors and functional form.
+# Load pandas so Python can work with a table of patient records.
+import pandas as pd
+# Store the CSV as a data frame called df. Each row is one pregnancy.
+df = pd.read_csv("data/cpm_pregnancy_cohort.csv")
+```
 
-Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-Python 3.12.16. Timing: seconds for tables, minutes for resampling or tuning.
-Run from the Quarto project folder.
-"""
-from cpm_examples import main
+#### Step 2. Choose the outcome and predictors
 
-if __name__ == "__main__":
-    main("a06")
+```python
+# Use GDM status as the outcome. A value of 1 is an event and 0 is no event.
+outcome = "gdm"
+# Use three measurements available at booking as predictors.
+predictors = ["age", "bmi", "fpg_booking"]
+
+# Keep rows with the outcome, all three inputs and a known booking year.
+df = df.dropna(subset=[outcome, *predictors, "booking_year"]).copy()
+# Write the model formula as outcome ~ predictor + predictor + predictor.
+formula = f"{outcome} ~ {' + '.join(predictors)}"
+```
+
+#### Step 3. Compare linear BMI with a restricted cubic spline
+
+```python
+# Import the regression formula interface.
+import statsmodels.formula.api as smf
+# Restrict this modelling exercise to the development years.
+train = df.loc[df["booking_year"] <= 2022].copy()
+# Fit a logistic model with one linear term for BMI.
+linear = smf.logit(formula, data=train).fit(disp=False)
+# Write a natural cubic spline with one interior knot and two boundary knots.
+spline_formula = "gdm ~ age + cr(bmi, knots=[27], lower_bound=20, upper_bound=38, constraints='center') + fpg_booking"
+# Fit the spline model on the same rows as the linear model.
+spline = smf.logit(spline_formula, data=train).fit(disp=False)
+# Compare how many predictor coefficients the two fits have.
+print("Parameters excluding intercept:", len(linear.params) - 1, len(spline.params) - 1)
+```
+
+#### Step 4. Inspect predictions at different BMI values
+
+```python
+# Give three invented patients the same age and glucose but different BMIs.
+profiles = pd.DataFrame({"age": [30, 30, 30], "bmi": [20, 27, 38], "fpg_booking": [4.8, 4.8, 4.8]})
+# Apply the spline model to the example profiles.
+profiles["risk"] = spline.predict(profiles)
+# Print the BMI values and corresponding predicted probabilities.
+print(profiles[["bmi", "risk"]])
 ```
 
 ::::
 
-### Downloads
+**Run all steps.** [Stata walkthrough](../scripts/a06-predictors-walkthrough.do) · [R walkthrough](../scripts/a06-predictors-walkthrough.R) · [Python walkthrough](../scripts/a06-predictors-walkthrough.py)
 
-- [Stata do-file](../scripts/a06-predictors.do)
-- [R script](../scripts/a06-predictors.R)
-- [Python script](../scripts/a06-predictors.py)
-- [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+**Check your result.** The models use three and four predictor parameters respectively, plus an intercept. Predictions are on the same scale even though the spline coefficient values depend on the software's basis.
 
 ## What you should see
+
+The tables below report the full worked analysis and its sensitivity checks.
 
 :::: {.panel-tabset group="outcome"}
 
@@ -130,6 +254,20 @@ if __name__ == "__main__":
 
 ::::
 
+::: {#side-by-side-command-map .callout-note collapse="true"}
+## Reproduce the full results
+
+Run these commands from the course folder to regenerate the larger benchmark analysis. The full Stata workflow uses PyStata. R A8 and B4 use the shared comparison engine for the full analysis [@courseimplementation; @statapython].
+
+| Task | Stata | R | Python |
+|---|---|---|---|
+| Run the example for GDM (common) | `do scripts/a06-predictors.do gdm` | `Rscript scripts/a06-predictors.R gdm` | `python scripts/a06-predictors.py --outcome gdm` |
+
+: Entry points for the same example [@statapython; @rmanual; @pythondocs]
+
+[Full Stata script](../scripts/a06-predictors.do) · [Full R script](../scripts/a06-predictors.R) · [Full Python script](../scripts/a06-predictors.py) · [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+:::
+
 ## Scenario switches
 
 Check that the saved age and BMI knots are in the units used to record the original predictors. [@courseimplementation]
@@ -139,7 +277,7 @@ Use `preeclampsia` as the outcome argument in the Stata and R command map, or `-
 ## Troubleshooting
 
 - If the analysis CSV cannot be found, reopen your terminal or statistical editor in the Quarto project directory [@cpmtutorial2026].
-- Check the software versions and package installation in [Set-up](../setup.qmd). For Stata’s bridge, use `python query` to confirm the course environment [@statapython; @cpmtutorial2026].
+- Check software versions and package installation in [Set-up](../setup.qmd). The full Stata replication uses PyStata. Use `python query` to check that environment [@statapython; @cpmtutorial2026].
 - If a fit reports separation or imputation failure, check the training sample, predictor coding and event counts before comparing results [@puhr2017; @vanbuuren2018].
 
 ## Write it up
@@ -154,10 +292,10 @@ Record the decisions and results from this step in the [reporting and appraisal 
 
 ## Further reading
 
-- [@harrell2015]
-- [@royston2006]
-- [@heinze2018]
-- [@riley2020]
+- [Regression Modeling Strategies](<https://doi.org/10.1007/978-3-319-19425-7>) (2015) [@harrell2015].
+- [Dichotomizing continuous predictors in multiple regression: a bad idea](<https://doi.org/10.1002/sim.2331>) (2006) [@royston2006].
+- [Variable selection - A review and recommendations for the practicing statistician](<https://doi.org/10.1002/bimj.201700067>) (2018) [@heinze2018].
+- [Calculating the sample size required for developing a clinical prediction model](<https://doi.org/10.1136/bmj.m441>) (2020) [@riley2020].
 
 ## Check your understanding
 

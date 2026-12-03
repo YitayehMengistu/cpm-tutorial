@@ -33,72 +33,108 @@ Assess individual-level precision alongside model-wide criteria, particularly fo
 Treating the anticipated R² as certain can produce a fragile recruitment target. Recalculate the sample size across a plausible range [@riley2019part1; @riley2020].
 :::
 
-## Side-by-side command map
-
-Run these commands from the directory containing `_quarto.yml`. Stata uses the configured course Python environment for the shared validation calculations. R uses native code for the benchmarks, resampling and updating, with the shared comparison engine in A8 and B4 [@courseimplementation; @statapython].
-
-| Task | Stata | R | Python |
-|---|---|---|---|
-| Run the example for 2-hour glucose | `do scripts/b01-continuous-sample-size.do ogtt_2h` | `Rscript scripts/b01-continuous-sample-size.R ogtt_2h` | `python scripts/b01-continuous-sample-size.py --outcome ogtt_2h` |
-
-: Entry points for the same example [@pmsampsizer; @pmsampsizepy; @statapmsampsize]
-
 ## Code
+
+Plan a study for measured 2-hour glucose in mmol/L. Enter the anticipated outcome distribution, model fit and number of candidate parameters before analysing any study outcomes. Install pmsampsize for your language using [Set-up](../setup.qmd).
+
+Run from the folder that contains `_quarto.yml`. In R or Python, run the numbered blocks in order in the same session. In Stata, paste the blocks in order into one do-file and run it together.
 
 :::: {.panel-tabset group="language"}
 
 ### Stata
 
+#### Step 1. Enter the assumptions for continuous glucose
+
 ```stata
-* Continuous outcomes and sample size
-* Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-* Run from the Quarto project folder. Stata 18/19 with course Python.
-* Timing: seconds for tables, several minutes for resampling or tuning.
-args outcome reps
-do "scripts/cpm-course.do" "b01" "`outcome'" "`reps'"
+* Set the anticipated mean 2-hour glucose in mmol/L.
+local mean_glucose 6.22
+* Set the anticipated outcome standard deviation in mmol/L.
+local sd_glucose 1.45
+* Count all the proposed regression terms apart from the intercept.
+local parameters 14
+* Set the anticipated fraction of outcome variance explained.
+local expected_r2 .25
 ```
 
-After installing the Stata command, a native check of the size calculation is `pmsampsize, type(c) rsquared(.25) parameters(14) intercept(6.22) sd(1.45)` [@statapmsampsize; @riley2020].
+#### Step 2. Calculate the minimum and try a lower R²
+
+```stata
+* Try the planned R-squared and a lower value to see how the requirement moves.
+foreach assumed_r2 in `expected_r2' .20 {
+    * Calculate the minimum for this continuous outcome and report the criteria.
+    pmsampsize, type(c) rsquared(`assumed_r2') parameters(`parameters') ///
+        intercept(`mean_glucose') sd(`sd_glucose') shrinkage(.90)
+}
+```
 
 ### R
 
+#### Step 1. Enter the assumptions for continuous glucose
+
 ```r
-# Continuous outcomes and sample size
-# Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-# R 4.5.0 for the core worked examples. Run from the Quarto project folder.
-# Timing: seconds for tables, several minutes for resampling or tuning.
-source("scripts/cpm-course.R")
-arguments <- commandArgs(trailingOnly = TRUE)
-outcome <- if (length(arguments) >= 1L) arguments[1] else NULL
-repetitions <- if (length(arguments) >= 2L) as.integer(arguments[2]) else 500L
-course_run("b01", outcome = outcome, reps = repetitions)
+# Set the anticipated mean 2-hour glucose in mmol/L.
+mean_glucose <- 6.22
+# Set the anticipated outcome standard deviation in mmol/L.
+sd_glucose <- 1.45
+# Count all the proposed regression terms apart from the intercept.
+parameters <- 14
+# Set the anticipated fraction of outcome variance explained.
+expected_r2 <- 0.25
+```
+
+#### Step 2. Calculate the minimum and try a lower R²
+
+```r
+# Run the criteria for a continuous outcome at two plausible R-squared values.
+for (assumed_r2 in c(expected_r2, 0.20)) {
+  # Request at least 0.90 shrinkage and an SD precision target of 1.10.
+  minimum <- pmsampsize::pmsampsize(type = "c", rsquared = assumed_r2,
+    parameters = parameters, intercept = mean_glucose, sd = sd_glucose,
+    shrinkage = 0.90, mmoe = 1.10)
+  # Read the sample size required to meet all the criteria.
+  print(minimum)
+}
 ```
 
 ### Python
 
+#### Step 1. Enter the assumptions for continuous glucose
+
 ```python
-"""Continuous outcomes and sample size.
+# Import the sample-size tool for developing prediction models.
+from pmsampsize.pmsampsize import pmsampsize
+# Set the anticipated mean 2-hour glucose in mmol/L.
+mean_glucose = 6.22
+# Set the anticipated outcome standard deviation in mmol/L.
+sd_glucose = 1.45
+# Count all the proposed regression terms apart from the intercept.
+parameters = 14
+# Set the anticipated fraction of outcome variance explained.
+expected_r2 = 0.25
+```
 
-Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-Python 3.12.16. Timing: seconds for tables, minutes for resampling or tuning.
-Run from the Quarto project folder.
-"""
-from cpm_examples import main
+#### Step 2. Calculate the minimum and try a lower R²
 
-if __name__ == "__main__":
-    main("b01")
+```python
+# Run the criteria for a continuous outcome at two plausible R² values.
+for assumed_r2 in [expected_r2, 0.20]:
+    # Request at least 0.90 shrinkage and an SD precision target of 1.10.
+    minimum = pmsampsize(type="c", rsquared=assumed_r2, parameters=parameters,
+                        intercept=mean_glucose, sd=sd_glucose,
+                        shrinkage=0.90, mmoe=1.10, noprint=True)
+    # Read the largest requirement from the criteria.
+    print(f"R² {assumed_r2:.2f}: minimum N = {minimum['sample_size']}")
 ```
 
 ::::
 
-### Downloads
+**Run all steps.** [Stata walkthrough](../scripts/b01-continuous-sample-size-walkthrough.do) · [R walkthrough](../scripts/b01-continuous-sample-size-walkthrough.R) · [Python walkthrough](../scripts/b01-continuous-sample-size-walkthrough.py)
 
-- [Stata do-file](../scripts/b01-continuous-sample-size.do)
-- [R script](../scripts/b01-continuous-sample-size.R)
-- [Python script](../scripts/b01-continuous-sample-size.py)
-- [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+**Check your result.** An anticipated R² of 0.25 requires about 368 pregnancies under these inputs. Lowering R² to 0.20 raises it to about 474.
 
 ## What you should see
+
+The tables below report the full worked analysis and its sensitivity checks.
 
 | Expected R² | Parameters | Minimum N |
 | ---: | ---: | ---: |
@@ -110,6 +146,19 @@ if __name__ == "__main__":
 
 [Download the full table](../outputs/ogtt_2h-sample-size.csv).
 
+::: {#side-by-side-command-map .callout-note collapse="true"}
+## Reproduce the full results
+
+Run these commands from the course folder to regenerate the larger benchmark analysis. The full Stata workflow uses PyStata. R A8 and B4 use the shared comparison engine for the full analysis [@courseimplementation; @statapython].
+
+| Task | Stata | R | Python |
+|---|---|---|---|
+| Run the example for 2-hour glucose | `do scripts/b01-continuous-sample-size.do ogtt_2h` | `Rscript scripts/b01-continuous-sample-size.R ogtt_2h` | `python scripts/b01-continuous-sample-size.py --outcome ogtt_2h` |
+
+: Entry points for the same example [@pmsampsizer; @pmsampsizepy; @statapmsampsize]
+
+[Full Stata script](../scripts/b01-continuous-sample-size.do) · [Full R script](../scripts/b01-continuous-sample-size.R) · [Full Python script](../scripts/b01-continuous-sample-size.py) · [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+:::
 
 ## Scenario switches
 
@@ -118,7 +167,7 @@ Change anticipated R² by 0.05 while holding the number of candidate parameters 
 ## Troubleshooting
 
 - If the analysis CSV cannot be found, reopen your terminal or statistical editor in the Quarto project directory [@cpmtutorial2026].
-- Check the software versions and package installation in [Set-up](../setup.qmd). For Stata’s bridge, use `python query` to confirm the course environment [@statapython; @cpmtutorial2026].
+- Check software versions and package installation in [Set-up](../setup.qmd). The full Stata replication uses PyStata. Use `python query` to check that environment [@statapython; @cpmtutorial2026].
 - If a fit reports separation or imputation failure, check the training sample, predictor coding and event counts before comparing results [@puhr2017; @vanbuuren2018].
 
 ## Write it up
@@ -133,10 +182,10 @@ Record the decisions and results from this step in the [reporting and appraisal 
 
 ## Further reading
 
-- [@riley2019part1]
-- [@riley2020]
-- [@riley2025bmj]
-- [@royston2006]
+- [Minimum sample size for developing a multivariable prediction model: PART I - Continuous outcomes](<https://doi.org/10.1002/sim.7993>) (2019) [@riley2019part1].
+- [Calculating the sample size required for developing a clinical prediction model](<https://doi.org/10.1136/bmj.m441>) (2020) [@riley2020].
+- [Uncertainty of risk estimates from clinical prediction models](<https://doi.org/10.1136/bmj-2024-080749>) (2025) [@riley2025bmj].
+- [Dichotomizing continuous predictors in multiple regression: a bad idea](<https://doi.org/10.1002/sim.2331>) (2006) [@royston2006].
 
 ## Check your understanding
 

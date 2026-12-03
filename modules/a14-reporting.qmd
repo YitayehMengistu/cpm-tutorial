@@ -55,10 +55,10 @@ Record the decisions and results from this step in the [reporting and appraisal 
 
 ## Further reading
 
-- [@collins2024]
-- [@tripodchecklist]
-- [@moons2025]
-- [@debray2023]
+- [TRIPOD+AI statement: updated guidance for reporting clinical prediction models that use regression or machine learning methods](<https://doi.org/10.1136/bmj-2023-078378>) (2024) [@collins2024].
+- [TRIPOD+AI expanded checklist](<https://www.equator-network.org/reporting-guidelines/tripod/>) [@tripodchecklist].
+- [PROBAST+AI: an updated quality, risk of bias, and applicability assessment tool for prediction models using regression or artificial intelligence methods](<https://doi.org/10.1136/bmj-2024-082505>) (2025) [@moons2025].
+- [Transparent reporting of multivariable prediction models developed or validated using clustered data: TRIPOD-Cluster checklist](<https://doi.org/10.1136/bmj-2022-071018>) (2023) [@debray2023].
 
 ## Check your understanding
 

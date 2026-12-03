@@ -46,70 +46,230 @@ A raw support vector machine score can give misleading results in a probability-
 
 : Comparison in one validation framework [@puhr2017; @martin2021; @vancalster2025]
 
-## Side-by-side command map
-
-Run these commands from the directory containing `_quarto.yml`. Stata uses the configured course Python environment for the shared validation calculations. R uses native code for the benchmarks, resampling and updating, with the shared comparison engine in A8 and B4 [@courseimplementation; @statapython].
-
-| Task | Stata | R | Python |
-|---|---|---|---|
-| Run the example for GDM (common) | `do scripts/a08-alternative-models.do gdm` | `Rscript scripts/a08-alternative-models.R gdm` | `python scripts/a08-alternative-models.py --outcome gdm` |
-
-: Entry points for the same example [@sklearnmethods; @statah2o]
-
 ## Code
+
+This walkthrough uses a three-predictor, complete-case model for GDM. To repeat it for pre-eclampsia, change the outcome to `preeclampsia` and replace `fpg_booking` with `sbp` in the predictor list. The full worked results below use the course benchmark with additional predictors. Tune the lasso in the earlier years and compare it with logistic regression on the same later patients. The R tab uses glmnet. The full comparison below also explores the other estimators.
+
+Run from the folder that contains `_quarto.yml`. In R or Python, run the numbered blocks in order in the same session. In Stata, paste the blocks in order into one do-file and run it together.
 
 :::: {.panel-tabset group="language"}
 
 ### Stata
 
+#### Step 1. Load the teaching cohort
+
 ```stata
-* Alternative modelling methods
-* Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-* Run from the Quarto project folder. Stata 18/19 with course Python.
-* Timing: seconds for tables, several minutes for resampling or tuning.
-args outcome reps
-do "scripts/cpm-course.do" "a08" "`outcome'" "`reps'"
+* Save any dataset open in Stata before replacing it with the teaching cohort.
+import delimited using "data/cpm_pregnancy_cohort.csv", clear varnames(1) asdouble
+```
+
+#### Step 2. Choose the outcome and predictors
+
+```stata
+* Use GDM status as the outcome. A value of 1 is an event and 0 is no event.
+local outcome gdm
+* Save the names of three measurements available at booking.
+local predictors age bmi fpg_booking
+
+* Count missing values across the outcome, inputs and booking year.
+egen byte missing_count = rowmiss(`outcome' `predictors' booking_year)
+* Keep rows where the required values are all available.
+keep if missing_count == 0
+```
+
+#### Step 3. Fit the model in the earlier years
+
+```stata
+* Fit a logistic model to bookings up to 2022.
+logit `outcome' `predictors' if booking_year <= 2022
+```
+
+#### Step 4. Tune a lasso in the development data
+
+```stata
+* Predict with the ordinary regression fit first.
+predict double baseline if booking_year >= 2023, pr
+* Use five development folds to choose a lasso penalty, then fit on those years.
+lasso logit `outcome' `predictors' if booking_year <= 2022, selection(cv, folds(5)) rseed(2026)
+```
+
+#### Step 5. Compare held-out Brier score
+
+```stata
+* Apply the lasso coefficients to the later years using the same prediction scale.
+predict double penalised if booking_year >= 2023, pr
+* Compute each ordinary regression prediction's squared error.
+generate double baseline_sq = (`outcome' - baseline)^2 if booking_year >= 2023
+* Compute each lasso prediction's squared error for the same patients.
+generate double lasso_sq = (`outcome' - penalised)^2 if booking_year >= 2023
+* Read the average squared error of the ordinary regression.
+quietly summarize baseline_sq, meanonly
+* Display the ordinary regression Brier score.
+display "Ordinary regression Brier score = " r(mean)
+* Read the average squared error of the lasso.
+quietly summarize lasso_sq, meanonly
+* Display the lasso Brier score on the same scale.
+display "Lasso Brier score = " r(mean)
 ```
 
 ### R
 
+#### Step 1. Load the teaching cohort
+
 ```r
-# Alternative modelling methods
-# Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-# R 4.5.0 for the core worked examples. Run from the Quarto project folder.
-# Timing: seconds for tables, several minutes for resampling or tuning.
-source("scripts/cpm-course.R")
-arguments <- commandArgs(trailingOnly = TRUE)
-outcome <- if (length(arguments) >= 1L) arguments[1] else NULL
-repetitions <- if (length(arguments) >= 2L) as.integer(arguments[2]) else 500L
-course_run("a08", outcome = outcome, reps = repetitions)
+# Store the CSV as a data frame called df. Each row is one pregnancy.
+df <- read.csv("data/cpm_pregnancy_cohort.csv")
+```
+
+#### Step 2. Choose the outcome and predictors
+
+```r
+# Use GDM status as the outcome. A value of 1 is an event and 0 is no event.
+outcome <- "gdm"
+# Use three measurements available at booking as predictors.
+predictors <- c("age", "bmi", "fpg_booking")
+
+# Identify the columns required for this complete-case example.
+needed <- c(outcome, predictors, "booking_year")
+# Keep only rows with complete values for those columns.
+df <- df[complete.cases(df[needed]), ]
+# Build the model formula from the outcome and predictor names.
+formula <- reformulate(predictors, response = outcome)
+```
+
+#### Step 3. Fit the model in the earlier years
+
+```r
+# Select early bookings as the development data.
+train <- df[df$booking_year <= 2022, ]
+# Reserve all 2023–2024 rows for evaluating the locked model.
+test <- df[df$booking_year >= 2023, ]
+
+# Fit a logistic model using only the development data.
+model <- glm(formula, data = train, family = binomial())
+```
+
+#### Step 4. Tune a lasso in the development data
+
+```r
+# Fix the random fold assignments so you can repeat the example.
+set.seed(2026)
+# Convert the predictor columns into the numeric matrix glmnet expects.
+x_train <- as.matrix(train[predictors])
+# Read the outcomes in the same row order as x_train.
+y_train <- train[[outcome]]
+# Select a lasso penalty with five-fold cross-validation of the training rows.
+lasso <- glmnet::cv.glmnet(x_train, y_train, family = "binomial", alpha = 1,
+  nfolds = 5, type.measure = "deviance")
+# Read the penalty minimising the average validation error.
+print(lasso$lambda.min)
+```
+
+#### Step 5. Compare held-out Brier score
+
+```r
+# Get the ordinary regression model's predictions for the later rows.
+baseline <- predict(model, newdata = test, type = "response")
+# Construct the later predictor matrix with the same column order.
+x_test <- as.matrix(test[predictors])
+# Apply the lasso at the penalty chosen in training.
+penalised <- drop(predict(lasso, newx = x_test, s = "lambda.min", type = "response"))
+# Read the matching observed outcomes.
+observed <- test[[outcome]]
+# Square prediction errors separately for ordinary regression and lasso.
+errors <- cbind(ordinary = (observed - baseline)^2, lasso = (observed - penalised)^2)
+# Compute Brier score on the same later records for both models.
+print(colMeans(errors))
 ```
 
 ### Python
 
+#### Step 1. Load the teaching cohort
+
 ```python
-"""Alternative modelling methods.
+# Load pandas so Python can work with a table of patient records.
+import pandas as pd
+# Store the CSV as a data frame called df. Each row is one pregnancy.
+df = pd.read_csv("data/cpm_pregnancy_cohort.csv")
+```
 
-Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-Python 3.12.16. Timing: seconds for tables, minutes for resampling or tuning.
-Run from the Quarto project folder.
-"""
-from cpm_examples import main
+#### Step 2. Choose the outcome and predictors
 
-if __name__ == "__main__":
-    main("a08")
+```python
+# Use GDM status as the outcome. A value of 1 is an event and 0 is no event.
+outcome = "gdm"
+# Use three measurements available at booking as predictors.
+predictors = ["age", "bmi", "fpg_booking"]
+
+# Keep rows with the outcome, all three inputs and a known booking year.
+df = df.dropna(subset=[outcome, *predictors, "booking_year"]).copy()
+# Write the model formula as outcome ~ predictor + predictor + predictor.
+formula = f"{outcome} ~ {' + '.join(predictors)}"
+```
+
+#### Step 3. Fit the model in the earlier years
+
+```python
+# Import the formula interface for fitting regression models.
+import statsmodels.formula.api as smf
+# Select early bookings as the development data.
+train = df.loc[df["booking_year"] <= 2022].copy()
+# Reserve all 2023–2024 rows for evaluating the locked model.
+test = df.loc[df["booking_year"] >= 2023].copy()
+
+# Fit a logistic model using only the development data.
+model = smf.logit(formula, data=train).fit(disp=False)
+```
+
+#### Step 4. Tune a lasso in the development data
+
+```python
+# Import the model and the tools for tuning and scaling.
+from sklearn.linear_model import LogisticRegression
+# Cross-validation compares strengths of the lasso penalty.
+from sklearn.model_selection import GridSearchCV
+# A pipeline runs the same steps on every training fold.
+from sklearn.pipeline import make_pipeline
+# Scaling puts predictors on comparable scales within each fold.
+from sklearn.preprocessing import StandardScaler
+# Tell the pipeline to fit its own scaler before each lasso fit.
+pipeline = make_pipeline(StandardScaler(), LogisticRegression(solver="liblinear", l1_ratio=1))
+# Try four settings for the strength of regularisation.
+settings = {"logisticregression__C": [0.01, 0.1, 1, 10]}
+# Set up five-fold cross-validation within the development data.
+lasso = GridSearchCV(pipeline, settings, scoring="neg_log_loss", cv=5)
+# Pick the penalty and refit on the complete development data.
+lasso.fit(train[predictors], train[outcome])
+# Inspect the chosen penalty setting.
+print(lasso.best_params_)
+```
+
+#### Step 5. Compare held-out Brier score
+
+```python
+# Import NumPy for numerical operations.
+import numpy as np
+# Get the ordinary regression model's predictions for the later rows.
+baseline = model.predict(test)
+# Apply the tuned lasso to those same predictor values.
+penalised = lasso.predict_proba(test[predictors])[:, 1]
+# Read the matching observed outcomes.
+observed = test[outcome]
+# Summarise mean squared prediction error on the Brier score scale.
+print("Ordinary regression Brier score:", np.mean((observed - baseline) ** 2))
+# Calculate the same metric for the lasso. Smaller values indicate lower error.
+print("Lasso Brier score:", np.mean((observed - penalised) ** 2))
 ```
 
 ::::
 
-### Downloads
+**Run all steps.** [Stata walkthrough](../scripts/a08-alternative-models-walkthrough.do) · [R walkthrough](../scripts/a08-alternative-models-walkthrough.R) · [Python walkthrough](../scripts/a08-alternative-models-walkthrough.py)
 
-- [Stata do-file](../scripts/a08-alternative-models.do)
-- [R script](../scripts/a08-alternative-models.R)
-- [Python script](../scripts/a08-alternative-models.py)
-- [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+**Check your result.** Compare Brier scores for the same held-out records. With three predictors, the models can perform similarly. The penalty grids and solvers can select different coefficients across programs.
 
 ## What you should see
+
+The tables below report the full worked analysis and its sensitivity checks.
 
 :::: {.panel-tabset group="outcome"}
 
@@ -149,6 +309,20 @@ if __name__ == "__main__":
 
 ::::
 
+::: {#side-by-side-command-map .callout-note collapse="true"}
+## Reproduce the full results
+
+Run these commands from the course folder to regenerate the larger benchmark analysis. The full Stata workflow uses PyStata. R A8 and B4 use the shared comparison engine for the full analysis [@courseimplementation; @statapython].
+
+| Task | Stata | R | Python |
+|---|---|---|---|
+| Run the example for GDM (common) | `do scripts/a08-alternative-models.do gdm` | `Rscript scripts/a08-alternative-models.R gdm` | `python scripts/a08-alternative-models.py --outcome gdm` |
+
+: Entry points for the same example [@sklearnmethods; @statah2o]
+
+[Full Stata script](../scripts/a08-alternative-models.do) · [Full R script](../scripts/a08-alternative-models.R) · [Full Python script](../scripts/a08-alternative-models.py) · [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+:::
+
 ## Scenario switches
 
 Compare the methods on the fixed later cohort and inspect tuning variability before choosing. [@courseimplementation]
@@ -158,7 +332,7 @@ Use `preeclampsia` as the outcome argument in the Stata and R command map, or `-
 ## Troubleshooting
 
 - If the analysis CSV cannot be found, reopen your terminal or statistical editor in the Quarto project directory [@cpmtutorial2026].
-- Check the software versions and package installation in [Set-up](../setup.qmd). For Stata’s bridge, use `python query` to confirm the course environment [@statapython; @cpmtutorial2026].
+- Check software versions and package installation in [Set-up](../setup.qmd). The full Stata replication uses PyStata. Use `python query` to check that environment [@statapython; @cpmtutorial2026].
 - If a fit reports separation or imputation failure, check the training sample, predictor coding and event counts before comparing results [@puhr2017; @vanbuuren2018].
 
 ## Write it up
@@ -173,10 +347,10 @@ Record the decisions and results from this step in the [reporting and appraisal 
 
 ## Further reading
 
-- [@puhr2017]
-- [@martin2021]
-- [@christodoulou2019]
-- [@vanderploeg2014]
+- [Firth’s logistic regression with rare events: accurate effect estimates and predictions](<https://doi.org/10.1002/sim.7273>) (2017) [@puhr2017].
+- [Developing clinical prediction models when adhering to minimum sample size recommendations: the importance of quantifying bootstrap variability in tuning parameters and predictive performance](<https://doi.org/10.1177/09622802211046388>) (2021) [@martin2021].
+- [A systematic review shows no performance benefit of machine learning over logistic regression for clinical prediction models](<https://doi.org/10.1016/j.jclinepi.2019.02.004>) (2019) [@christodoulou2019].
+- [Modern modelling techniques are data hungry: a simulation study for predicting dichotomous endpoints](<https://doi.org/10.1186/1471-2288-14-137>) (2014) [@vanderploeg2014].
 
 ## Check your understanding
 

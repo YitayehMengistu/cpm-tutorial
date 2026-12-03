@@ -33,70 +33,270 @@ Evaluate the model under its original outcome definition. Then assess the altern
 Choosing an update after inspecting the 2024 results compromises the independence of the final evaluation. Define the update hierarchy first [@su2018; @binuya2022].
 :::
 
-## Side-by-side command map
-
-Run these commands from the directory containing `_quarto.yml`. Stata uses the configured course Python environment for the shared validation calculations. R uses native code for the benchmarks, resampling and updating, with the shared comparison engine in A8 and B4 [@courseimplementation; @statapython].
-
-| Task | Stata | R | Python |
-|---|---|---|---|
-| Run the example for GDM (common) | `do scripts/a13-external-validation.do gdm` | `Rscript scripts/a13-external-validation.R gdm` | `python scripts/a13-external-validation.py --outcome gdm` |
-
-: Entry points for the same example [@pmvalsampsizer; @statapmvalsampsize]
-
 ## Code
+
+This walkthrough uses a three-predictor, complete-case model for GDM. To repeat it for pre-eclampsia, change the outcome to `preeclampsia` and replace `fpg_booking` with `sbp` in the predictor list. The full worked results below use the course benchmark with additional predictors. Fit through 2022, estimate updates on 2023, and compare all versions on 2024. This is a temporal validation exercise within the simulated cohort. The first step isolates O/E precision as one part of planning an external validation study.
+
+Run from the folder that contains `_quarto.yml`. In R or Python, run the numbered blocks in order in the same session. In Stata, paste the blocks in order into one do-file and run it together.
 
 :::: {.panel-tabset group="language"}
 
 ### Stata
 
+#### Step 1. Plan precision for the observed-to-expected ratio
+
 ```stata
-* External validation and updating
-* Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-* Run from the Quarto project folder. Stata 18/19 with course Python.
-* Timing: seconds for tables, several minutes for resampling or tuning.
-args outcome reps
-do "scripts/cpm-course.do" "a13" "`outcome'" "`reps'"
+* Enter a planned prevalence of 16.6% for GDM. Use .029 for a pre-eclampsia scenario.
+scalar prevalence = .166
+* Target a confidence-interval half-width of 0.20 on the log O/E scale.
+scalar half_width = .20
+* Calculate the binomial approximation for O/E precision alone.
+scalar n_oe = ceil(1.96^2 * (1 - prevalence) / (prevalence * half_width^2))
+* This is one requirement. A full design also plans slope, discrimination and utility.
+display "N for O/E only: " n_oe
+```
+
+#### Step 2. Load the teaching cohort
+
+```stata
+* Save any dataset open in Stata before replacing it with the teaching cohort.
+import delimited using "data/cpm_pregnancy_cohort.csv", clear varnames(1) asdouble
+```
+
+#### Step 3. Choose the outcome and predictors
+
+```stata
+* Use GDM status as the outcome. A value of 1 is an event and 0 is no event.
+local outcome gdm
+* Save the names of three measurements available at booking.
+local predictors age bmi fpg_booking
+
+* Count missing values across the outcome, inputs and booking year.
+egen byte missing_count = rowmiss(`outcome' `predictors' booking_year)
+* Keep rows where the required values are all available.
+keep if missing_count == 0
+```
+
+#### Step 4. Fit the model in the earlier years
+
+```stata
+* Fit a logistic model to bookings up to 2022.
+logit `outcome' `predictors' if booking_year <= 2022
+```
+
+#### Step 5. Generate the old model's predictions for 2023 and 2024
+
+```stata
+* Save the old model's log-odds for the held-out rows.
+predict double lp if booking_year >= 2023, xb
+* Save the corresponding probabilities before estimating updates.
+predict double locked_risk if booking_year >= 2023, pr
+```
+
+#### Step 6. Estimate updates in 2023 and compare predictions in 2024
+
+```stata
+* Estimate the intercept change on 2023, keeping the old log-odds slope fixed at one.
+glm `outcome' if booking_year == 2023, family(binomial) link(logit) offset(lp)
+* Apply the intercept change to the 2024 data.
+predict double intercept_risk if booking_year == 2024, mu
+* Re-estimate both intercept and slope from the 2023 outcomes and log-odds.
+logit `outcome' lp if booking_year == 2023
+* Apply the 2023 intercept and slope to the 2024 data.
+predict double recalibrated_risk if booking_year == 2024, pr
+* Compare mean observed and predicted risk on the final year.
+summarize `outcome' locked_risk intercept_risk recalibrated_risk if booking_year == 2024
+* Go through the three sets of probabilities one at a time.
+foreach prediction in locked_risk intercept_risk recalibrated_risk {
+    * Measure each version's squared error on the same untouched 2024 records.
+    generate double brier_`prediction' = (`outcome' - `prediction')^2 if booking_year == 2024
+}
+* Read the mean squared errors for all versions.
+summarize brier_locked_risk brier_intercept_risk brier_recalibrated_risk
 ```
 
 ### R
 
+#### Step 1. Plan precision for the observed-to-expected ratio
+
 ```r
-# External validation and updating
-# Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-# R 4.5.0 for the core worked examples. Run from the Quarto project folder.
-# Timing: seconds for tables, several minutes for resampling or tuning.
-source("scripts/cpm-course.R")
-arguments <- commandArgs(trailingOnly = TRUE)
-outcome <- if (length(arguments) >= 1L) arguments[1] else NULL
-repetitions <- if (length(arguments) >= 2L) as.integer(arguments[2]) else 500L
-course_run("a13", outcome = outcome, reps = repetitions)
+# Enter a planned prevalence of 16.6% for GDM. Use 0.029 for a pre-eclampsia scenario.
+prevalence <- 0.166
+# Target a confidence-interval half-width of 0.20 on the log O/E scale.
+half_width <- 0.20
+# Calculate the binomial approximation for O/E precision alone.
+n_oe <- ceiling(1.96^2 * (1 - prevalence) / (prevalence * half_width^2))
+# This is one requirement. A full design also plans slope, discrimination and utility.
+print(c(n_for_oe_only = n_oe))
+```
+
+#### Step 2. Load the teaching cohort
+
+```r
+# Store the CSV as a data frame called df. Each row is one pregnancy.
+df <- read.csv("data/cpm_pregnancy_cohort.csv")
+```
+
+#### Step 3. Choose the outcome and predictors
+
+```r
+# Use GDM status as the outcome. A value of 1 is an event and 0 is no event.
+outcome <- "gdm"
+# Use three measurements available at booking as predictors.
+predictors <- c("age", "bmi", "fpg_booking")
+
+# Identify the columns required for this complete-case example.
+needed <- c(outcome, predictors, "booking_year")
+# Keep only rows with complete values for those columns.
+df <- df[complete.cases(df[needed]), ]
+# Build the model formula from the outcome and predictor names.
+formula <- reformulate(predictors, response = outcome)
+```
+
+#### Step 4. Fit the model in the earlier years
+
+```r
+# Select early bookings as the development data.
+train <- df[df$booking_year <= 2022, ]
+# Reserve all 2023–2024 rows for evaluating the locked model.
+test <- df[df$booking_year >= 2023, ]
+
+# Fit a logistic model using only the development data.
+model <- glm(formula, data = train, family = binomial())
+```
+
+#### Step 5. Generate the old model's predictions for 2023 and 2024
+
+```r
+# Predict the old model's log-odds once for all held-out rows.
+test$lp <- predict(model, newdata = test, type = "link")
+# Save its predicted probabilities before updating anything.
+test$locked_risk <- predict(model, newdata = test, type = "response")
+# Use only 2023 records to estimate the update.
+update <- test[test$booking_year == 2023, ]
+# Hold out all 2024 records for evaluation after updating.
+final <- test[test$booking_year == 2024, ]
+```
+
+#### Step 6. Estimate updates in 2023 and compare predictions in 2024
+
+```r
+# Offset leaves the old slope at 1 and estimates one new intercept in 2023.
+offset_formula <- as.formula(paste(outcome, "~ offset(lp)"))
+# Fit that mean-only adjustment to the update year.
+intercept_only <- glm(offset_formula, data = update, family = binomial())
+# Apply the fitted intercept change to the 2024 records.
+final$intercept_risk <- predict(intercept_only, newdata = final, type = "response")
+# Estimate both a new intercept and a slope in 2023.
+revise <- glm(reformulate("lp", response = outcome), data = update, family = binomial())
+# Apply the 2023 intercept and slope to the 2024 predictions.
+final$recalibrated_risk <- predict(revise, newdata = final, type = "response")
+# Select the columns for the three sets of predictions.
+risks <- c("locked_risk", "intercept_risk", "recalibrated_risk")
+# Compare observed and predicted risk in the final year.
+print(colMeans(final[c(outcome, risks)]))
+# Compare Brier scores for all versions on the same records.
+print(colMeans((final[risks] - final[[outcome]])^2))
 ```
 
 ### Python
 
+#### Step 1. Plan precision for the observed-to-expected ratio
+
 ```python
-"""External validation and updating.
+# Import rounding so we can calculate a whole number of participants.
+from math import ceil
+# Enter a planned prevalence of 16.6% for GDM. Use 0.029 for a pre-eclampsia scenario.
+prevalence = 0.166
+# Target a confidence-interval half-width of 0.20 on the log O/E scale.
+half_width = 0.20
+# Calculate the binomial approximation for O/E precision alone.
+n_oe = ceil(1.96**2 * (1 - prevalence) / (prevalence * half_width**2))
+# This is one requirement. A full design also plans slope, discrimination and utility.
+print("N for O/E only:", n_oe)
+```
 
-Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-Python 3.12.16. Timing: seconds for tables, minutes for resampling or tuning.
-Run from the Quarto project folder.
-"""
-from cpm_examples import main
+#### Step 2. Load the teaching cohort
 
-if __name__ == "__main__":
-    main("a13")
+```python
+# Load pandas so Python can work with a table of patient records.
+import pandas as pd
+# Store the CSV as a data frame called df. Each row is one pregnancy.
+df = pd.read_csv("data/cpm_pregnancy_cohort.csv")
+```
+
+#### Step 3. Choose the outcome and predictors
+
+```python
+# Use GDM status as the outcome. A value of 1 is an event and 0 is no event.
+outcome = "gdm"
+# Use three measurements available at booking as predictors.
+predictors = ["age", "bmi", "fpg_booking"]
+
+# Keep rows with the outcome, all three inputs and a known booking year.
+df = df.dropna(subset=[outcome, *predictors, "booking_year"]).copy()
+# Write the model formula as outcome ~ predictor + predictor + predictor.
+formula = f"{outcome} ~ {' + '.join(predictors)}"
+```
+
+#### Step 4. Fit the model in the earlier years
+
+```python
+# Import the formula interface for fitting regression models.
+import statsmodels.formula.api as smf
+# Select early bookings as the development data.
+train = df.loc[df["booking_year"] <= 2022].copy()
+# Reserve all 2023–2024 rows for evaluating the locked model.
+test = df.loc[df["booking_year"] >= 2023].copy()
+
+# Fit a logistic model using only the development data.
+model = smf.logit(formula, data=train).fit(disp=False)
+```
+
+#### Step 5. Generate the old model's predictions for 2023 and 2024
+
+```python
+# Predict the old model's log-odds once for all held-out rows.
+test["lp"] = model.predict(test, which="linear")
+# Save its predicted probabilities before updating anything.
+test["locked_risk"] = model.predict(test)
+# Use only 2023 records to estimate the update.
+update = test.loc[test["booking_year"] == 2023].copy()
+# Hold out all 2024 records for evaluation after updating.
+final = test.loc[test["booking_year"] == 2024].copy()
+```
+
+#### Step 6. Estimate updates in 2023 and compare predictions in 2024
+
+```python
+# Import the binomial family for the intercept-only calibration model.
+import statsmodels.api as sm
+# Offset leaves the old slope at 1 and estimates one new intercept in 2023.
+intercept_only = smf.glm(f"{outcome} ~ 1", data=update,
+                         family=sm.families.Binomial(), offset=update["lp"]).fit()
+# Apply that mean adjustment to the original 2024 log-odds.
+final["intercept_risk"] = intercept_only.predict(final, offset=final["lp"])
+# Estimate both a new intercept and a slope from the 2023 log-odds and outcomes.
+revise = smf.logit(f"{outcome} ~ lp", data=update).fit(disp=False)
+# Apply the 2023 intercept and slope to the 2024 predictions.
+final["recalibrated_risk"] = revise.predict(final)
+# Read the mean outcome and compare it with mean predicted risk.
+print(final[[outcome, "locked_risk", "intercept_risk", "recalibrated_risk"]].mean())
+# Compute Brier scores for all versions on the same 2024 rows.
+for column in ["locked_risk", "intercept_risk", "recalibrated_risk"]:
+    # Compare each probability with the recorded outcome.
+    print(column, ((final[outcome] - final[column]) ** 2).mean())
 ```
 
 ::::
 
-### Downloads
+**Run all steps.** [Stata walkthrough](../scripts/a13-external-validation-walkthrough.do) · [R walkthrough](../scripts/a13-external-validation-walkthrough.R) · [Python walkthrough](../scripts/a13-external-validation-walkthrough.py)
 
-- [Stata do-file](../scripts/a13-external-validation.do)
-- [R script](../scripts/a13-external-validation.R)
-- [Python script](../scripts/a13-external-validation.py)
-- [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+**Check your result.** Read the observed mean and each mean predicted risk from the same 2024 rows. A 2023 update can help or hurt in 2024, which is why the final year is kept separate.
 
 ## What you should see
+
+The tables below report the full worked analysis and its sensitivity checks.
 
 :::: {.panel-tabset group="outcome"}
 
@@ -133,6 +333,20 @@ if __name__ == "__main__":
 
 ::::
 
+::: {#side-by-side-command-map .callout-note collapse="true"}
+## Reproduce the full results
+
+Run these commands from the course folder to regenerate the larger benchmark analysis. The full Stata workflow uses PyStata. R A8 and B4 use the shared comparison engine for the full analysis [@courseimplementation; @statapython].
+
+| Task | Stata | R | Python |
+|---|---|---|---|
+| Run the example for GDM (common) | `do scripts/a13-external-validation.do gdm` | `Rscript scripts/a13-external-validation.R gdm` | `python scripts/a13-external-validation.py --outcome gdm` |
+
+: Entry points for the same example [@pmvalsampsizer; @statapmvalsampsize]
+
+[Full Stata script](../scripts/a13-external-validation.do) · [Full R script](../scripts/a13-external-validation.R) · [Full Python script](../scripts/a13-external-validation.py) · [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+:::
+
 ## Scenario switches
 
 Compare the original and alternative GDM labels with the same locked predictions before updating. [@courseimplementation]
@@ -142,7 +356,7 @@ Use `preeclampsia` as the outcome argument in the Stata and R command map, or `-
 ## Troubleshooting
 
 - If the analysis CSV cannot be found, reopen your terminal or statistical editor in the Quarto project directory [@cpmtutorial2026].
-- Check the software versions and package installation in [Set-up](../setup.qmd). For Stata’s bridge, use `python query` to confirm the course environment [@statapython; @cpmtutorial2026].
+- Check software versions and package installation in [Set-up](../setup.qmd). The full Stata replication uses PyStata. Use `python query` to check that environment [@statapython; @cpmtutorial2026].
 - If a fit reports separation or imputation failure, check the training sample, predictor coding and event counts before comparing results [@puhr2017; @vanbuuren2018].
 
 ## Write it up
@@ -157,10 +371,10 @@ Record the decisions and results from this step in the [reporting and appraisal 
 
 ## Further reading
 
-- [@riley2024part2]
-- [@riley2024part3]
-- [@sperrin2022]
-- [@su2018]
+- [Evaluation of clinical prediction models (part 2): how to undertake an external validation study](<https://doi.org/10.1136/bmj-2023-074820>) (2024) [@riley2024part2].
+- [Evaluation of clinical prediction models (part 3): calculating the sample size required for an external validation study](<https://doi.org/10.1136/bmj-2023-074821>) (2024) [@riley2024part3].
+- [Targeted validation: validating clinical prediction models in their intended population and setting](<https://doi.org/10.1186/s41512-022-00136-8>) (2022) [@sperrin2022].
+- [A review of statistical updating methods for clinical prediction models](<https://doi.org/10.1177/0962280215626466>) (2018) [@su2018].
 
 ## Check your understanding
 

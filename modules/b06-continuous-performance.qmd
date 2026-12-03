@@ -33,70 +33,311 @@ Compare instability of point predictions as in A11. Check coverage and the calib
 Equating 2-hour glucose exceedance with GDM diagnosis overlooks fasting and 1-hour OGTT measurements included in the diagnostic criteria [@metzger2010; @sweeting2025].
 :::
 
-## Side-by-side command map
-
-Run these commands from the directory containing `_quarto.yml`. Stata uses the configured course Python environment for the shared validation calculations. R uses native code for the benchmarks, resampling and updating, with the shared comparison engine in A8 and B4 [@courseimplementation; @statapython].
-
-| Task | Stata | R | Python |
-|---|---|---|---|
-| Run the example for 2-hour glucose | `do scripts/b06-continuous-performance.do ogtt_2h` | `Rscript scripts/b06-continuous-performance.R ogtt_2h` | `python scripts/b06-continuous-performance.py --outcome ogtt_2h` |
-
-: Entry points for the same example [@statapython; @rmanual; @pythondocs]
-
 ## Code
+
+This walkthrough uses three booking measurements and complete records to teach the calculation for 2-hour glucose. The full worked results below use the course benchmark with additional predictors. Check predictions against observed glucose in later years. Use the development residual SD and a normal error assumption to turn predictions into exceedance probabilities for the decision exercise.
+
+Run from the folder that contains `_quarto.yml`. In R or Python, run the numbered blocks in order in the same session. In Stata, paste the blocks in order into one do-file and run it together.
 
 :::: {.panel-tabset group="language"}
 
 ### Stata
 
+#### Step 1. Load the teaching cohort
+
 ```stata
-* Continuous performance and decision curves
-* Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-* Run from the Quarto project folder. Stata 18/19 with course Python.
-* Timing: seconds for tables, several minutes for resampling or tuning.
-args outcome reps
-do "scripts/cpm-course.do" "b06" "`outcome'" "`reps'"
+* Save any dataset open in Stata before replacing it with the teaching cohort.
+import delimited using "data/cpm_pregnancy_cohort.csv", clear varnames(1) asdouble
+```
+
+#### Step 2. Choose the outcome and predictors
+
+```stata
+* Use measured 2-hour glucose in mmol/L as the continuous outcome.
+local outcome ogtt_2h
+* Save the names of three measurements available at booking.
+local predictors age bmi fpg_booking
+
+* Count missing values across the outcome, inputs and booking year.
+egen byte missing_count = rowmiss(`outcome' `predictors' booking_year)
+* Keep rows where the required values are all available.
+keep if missing_count == 0
+```
+
+#### Step 3. Fit the model in the earlier years
+
+```stata
+* Fit ordinary least squares to bookings up to 2022.
+regress `outcome' `predictors' if booking_year <= 2022
+```
+
+#### Step 4. Measure calibration, error and interval coverage
+
+```stata
+* Save the development residual SD for the probability calculation.
+scalar residual_sd = e(rmse)
+* Predict the mean for each held-out patient.
+predict double predicted if booking_year >= 2023, xb
+* Calculate the standard error of a future individual observation.
+predict double se_forecast if booking_year >= 2023, stdf
+* Form the half-width of the individual prediction interval.
+generate double half_width = invttail(e(df_r), .025) * se_forecast if booking_year >= 2023
+* Keep the 2023–2024 records for all remaining calculations.
+keep if booking_year >= 2023
+* Subtract predicted glucose from observed glucose.
+generate double error = `outcome' - predicted
+* Square the errors for RMSE and R-squared.
+generate double squared_error = error^2
+* Take the absolute value for MAE.
+generate double absolute_error = abs(error)
+* Use 1 when observed glucose falls within the patient's interval.
+generate byte covered = abs(error) <= half_width
+* Read mean error, MAE and mean interval coverage.
+summarize error absolute_error covered
+* Calculate mean squared prediction error.
+quietly summarize squared_error, meanonly
+* Save it before the next summary and display its square root.
+scalar mse = r(mean)
+* Report RMSE on the original scale.
+display "RMSE = " sqrt(mse)
+* Read the held-out variance for the R-squared comparison.
+quietly summarize `outcome'
+* Convert Stata's sample variance to mean squared deviation from the observed mean.
+display "Held-out R-squared = " 1 - mse / (r(Var) * (r(N) - 1) / r(N))
+* Fit the calibration line. Its slope is ideally 1.
+regress `outcome' predicted
+```
+
+#### Step 5. Turn glucose predictions into threshold-specific decisions
+
+```stata
+* Set a 10% teaching threshold for predicted probability of exceedance.
+scalar threshold = .10
+* Convert that threshold to the relative cost of a false positive.
+scalar weight = threshold / (1 - threshold)
+* Repeat the decision calculation for two limits in mmol/L.
+foreach limit in 8.5 9.0 {
+    * Use the upper-tail normal probability for that limit.
+    generate double probability = normal((predicted - `limit') / residual_sd)
+    * Mark the records that actually reached or exceeded the limit.
+    generate byte exceeded = `outcome' >= `limit'
+    * Flag decisions to act on a patient who exceeded the limit.
+    generate byte tp = probability >= threshold & exceeded == 1
+    * Flag decisions to act on a patient who did not exceed the limit.
+    generate byte fp = probability >= threshold & exceeded == 0
+    * Read the fraction of patients correctly selected.
+    quietly summarize tp, meanonly
+    * Save that fraction for the net benefit.
+    scalar tp_rate = r(mean)
+    * Read the fraction of patients incorrectly selected.
+    quietly summarize fp, meanonly
+    * Calculate net benefit under the model's rule.
+    display "Limit " `limit' " model net benefit " tp_rate - r(mean) * weight
+    * Read the observed proportion reaching this glucose limit.
+    quietly summarize exceeded, meanonly
+    * Compare with acting on everyone. Acting on no one gives zero.
+    display "Act on all = " r(mean) - (1 - r(mean)) * weight
+    * Clear the temporary columns before trying the next limit.
+    drop probability exceeded tp fp
+}
 ```
 
 ### R
 
+#### Step 1. Load the teaching cohort
+
 ```r
-# Continuous performance and decision curves
-# Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-# R 4.5.0 for the core worked examples. Run from the Quarto project folder.
-# Timing: seconds for tables, several minutes for resampling or tuning.
-source("scripts/cpm-course.R")
-arguments <- commandArgs(trailingOnly = TRUE)
-outcome <- if (length(arguments) >= 1L) arguments[1] else NULL
-repetitions <- if (length(arguments) >= 2L) as.integer(arguments[2]) else 500L
-course_run("b06", outcome = outcome, reps = repetitions)
+# Store the CSV as a data frame called df. Each row is one pregnancy.
+df <- read.csv("data/cpm_pregnancy_cohort.csv")
+```
+
+#### Step 2. Choose the outcome and predictors
+
+```r
+# Use measured 2-hour glucose in mmol/L as the continuous outcome.
+outcome <- "ogtt_2h"
+# Use three measurements available at booking as predictors.
+predictors <- c("age", "bmi", "fpg_booking")
+
+# Identify the columns required for this complete-case example.
+needed <- c(outcome, predictors, "booking_year")
+# Keep only rows with complete values for those columns.
+df <- df[complete.cases(df[needed]), ]
+# Build the model formula from the outcome and predictor names.
+formula <- reformulate(predictors, response = outcome)
+```
+
+#### Step 3. Fit the model in the earlier years
+
+```r
+# Select early bookings as the development data.
+train <- df[df$booking_year <= 2022, ]
+# Reserve all 2023–2024 rows for evaluating the locked model.
+test <- df[df$booking_year >= 2023, ]
+
+# Fit ordinary least squares using only the development data.
+model <- lm(formula, data = train)
+```
+
+#### Step 4. Measure calibration, error and interval coverage
+
+```r
+# Get individual prediction intervals for the held-out patients.
+estimates <- predict(model, newdata = test, interval = "prediction", level = 0.95)
+# Store the fitted mean for each patient.
+test$predicted <- estimates[, "fit"]
+# Read the recorded 2-hour glucose values for the same rows.
+observed <- test[[outcome]]
+# Subtract predicted from observed glucose to calculate signed errors.
+error <- observed - test$predicted
+# Report mean error, RMSE and MAE in mmol/L.
+print(c(mean_error = mean(error), RMSE = sqrt(mean(error^2)), MAE = mean(abs(error))))
+# Compare squared prediction error with squared error of the held-out mean.
+r2 <- 1 - sum(error^2) / sum((observed - mean(observed))^2)
+# Read the held-out coefficient of determination.
+print(c(R_squared = r2))
+# Regress observed glucose on predicted glucose to check calibration.
+calibration <- lm(reformulate("predicted", response = outcome), data = test)
+# Compare the estimated slope with the ideal value of one.
+print(coef(calibration)["predicted"])
+# Mark patients whose glucose measurements lie inside their 95% intervals.
+covered <- observed >= estimates[, "lwr"] & observed <= estimates[, "upr"]
+# Read the coverage percentage.
+print(100 * mean(covered))
+```
+
+#### Step 5. Turn glucose predictions into threshold-specific decisions
+
+```r
+# Use the residual SD from the development fit.
+residual_sd <- sigma(model)
+# Set a 10% teaching threshold for the probability of exceeding the glucose limit.
+threshold <- 0.10
+# Choose two limits in mmol/L to demonstrate the calculation.
+for (limit in c(8.5, 9.0)) {
+  # Get the upper-tail probability using each patient's fitted mean.
+  probability <- pnorm(limit, mean = test$predicted, sd = residual_sd, lower.tail = FALSE)
+  # Record whether each patient actually reached that glucose limit.
+  exceeded <- observed >= limit
+  # Flag a decision to act when predicted probability reaches the threshold.
+  act <- probability >= threshold
+  # Weight false positive decisions according to the probability threshold.
+  weight <- threshold / (1 - threshold)
+  # Compute the model's net benefit on the evaluated patients.
+  net_benefit <- mean(act & exceeded) - mean(act & !exceeded) * weight
+  # Compute the comparison strategy of acting on everyone.
+  all_benefit <- mean(exceeded) - (1 - mean(exceeded)) * weight
+  # Report both values. Acting on no one gives zero.
+  print(c(limit = limit, model = net_benefit, all = all_benefit, none = 0))
+}
 ```
 
 ### Python
 
+#### Step 1. Load the teaching cohort
+
 ```python
-"""Continuous performance and decision curves.
+# Load pandas so Python can work with a table of patient records.
+import pandas as pd
+# Store the CSV as a data frame called df. Each row is one pregnancy.
+df = pd.read_csv("data/cpm_pregnancy_cohort.csv")
+```
 
-Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-Python 3.12.16. Timing: seconds for tables, minutes for resampling or tuning.
-Run from the Quarto project folder.
-"""
-from cpm_examples import main
+#### Step 2. Choose the outcome and predictors
 
-if __name__ == "__main__":
-    main("b06")
+```python
+# Use measured 2-hour glucose in mmol/L as the continuous outcome.
+outcome = "ogtt_2h"
+# Use three measurements available at booking as predictors.
+predictors = ["age", "bmi", "fpg_booking"]
+
+# Keep rows with the outcome, all three inputs and a known booking year.
+df = df.dropna(subset=[outcome, *predictors, "booking_year"]).copy()
+# Write the model formula as outcome ~ predictor + predictor + predictor.
+formula = f"{outcome} ~ {' + '.join(predictors)}"
+```
+
+#### Step 3. Fit the model in the earlier years
+
+```python
+# Import the formula interface for fitting regression models.
+import statsmodels.formula.api as smf
+# Select early bookings as the development data.
+train = df.loc[df["booking_year"] <= 2022].copy()
+# Reserve all 2023–2024 rows for evaluating the locked model.
+test = df.loc[df["booking_year"] >= 2023].copy()
+
+# Fit ordinary least squares using only the development data.
+model = smf.ols(formula, data=train).fit()
+```
+
+#### Step 4. Measure calibration, error and interval coverage
+
+```python
+# Import numerical functions for the error summaries.
+import numpy as np
+# Import R-squared to compare squared error with predicting the held-out mean.
+from sklearn.metrics import r2_score
+# Predict from the locked model and keep the held-out row labels for matching.
+estimates = model.get_prediction(test, row_labels=test.index).summary_frame(alpha=0.05)
+# Store the fitted mean for each patient.
+test["predicted"] = estimates["mean"]
+# Read the recorded 2-hour glucose values for the same rows.
+observed = test[outcome]
+# Subtract predicted from observed glucose to calculate signed errors.
+error = observed - test["predicted"]
+# Summarise the mean error, where zero is the calibration reference.
+print("Mean error:", error.mean())
+# Convert the average squared error back to mmol/L.
+print("RMSE:", np.sqrt(np.mean(error**2)))
+# Summarise the typical absolute error without squaring it.
+print("MAE:", np.mean(np.abs(error)))
+# Measure R-squared in the later records.
+print("R²:", r2_score(observed, test["predicted"]))
+# Check the slope when observed glucose is regressed on predicted glucose.
+calibration = smf.ols(f"{outcome} ~ predicted", data=test).fit()
+# Compare the slope with the ideal value of one.
+print("Calibration slope:", calibration.params["predicted"])
+# Give every patient a True/False indicator of whether the interval contains their outcome.
+covered = observed.between(estimates["obs_ci_lower"], estimates["obs_ci_upper"])
+# Read the percentage of patients inside their nominal 95% interval.
+print("Coverage (%):", 100 * covered.mean())
+```
+
+#### Step 5. Turn glucose predictions into threshold-specific decisions
+
+```python
+# Import the normal distribution to calculate right-tail probabilities.
+from scipy.stats import norm
+# Use the residual SD from the development fit.
+residual_sd = np.sqrt(model.mse_resid)
+# Set a 10% teaching threshold for the probability of exceeding the glucose limit.
+threshold = 0.10
+# Choose two limits in mmol/L to demonstrate the calculation.
+for limit in [8.5, 9.0]:
+    # Get the probability of an individual outcome at or above this limit.
+    probability = norm.sf(limit, loc=test["predicted"], scale=residual_sd)
+    # Record whether each patient actually reached that glucose limit.
+    exceeded = observed >= limit
+    # Flag a decision to act when predicted probability reaches the threshold.
+    act = probability >= threshold
+    # Compare true and false positive decisions on the same denominator.
+    net_benefit = np.mean(act & exceeded) - np.mean(act & ~exceeded) * threshold / (1 - threshold)
+    # Calculate the comparison strategy of acting on everyone.
+    all_benefit = exceeded.mean() - (1 - exceeded.mean()) * threshold / (1 - threshold)
+    # Report both values. Acting on no one gives zero.
+    print(limit, "model:", net_benefit, "act on all:", all_benefit)
 ```
 
 ::::
 
-### Downloads
+**Run all steps.** [Stata walkthrough](../scripts/b06-continuous-performance-walkthrough.do) · [R walkthrough](../scripts/b06-continuous-performance-walkthrough.R) · [Python walkthrough](../scripts/b06-continuous-performance-walkthrough.py)
 
-- [Stata do-file](../scripts/b06-continuous-performance.do)
-- [R script](../scripts/b06-continuous-performance.R)
-- [Python script](../scripts/b06-continuous-performance.py)
-- [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+**Check your result.** Mean error, RMSE and MAE are in mmol/L. Net benefit compares decisions for a particular glucose limit and probability threshold. Compare it against the strategies of acting on everyone and on no one.
 
 ## What you should see
+
+The tables below report the full worked analysis and its sensitivity checks.
 
 | Metric | Estimate | 95% lower | 95% upper |
 | --- | ---: | ---: | ---: |
@@ -115,6 +356,19 @@ if __name__ == "__main__":
 
 ![Decision curve for the 8.5 mmol/L glucose cut-off](../outputs/ogtt_2h-temporal-decision-85.svg)
 
+::: {#side-by-side-command-map .callout-note collapse="true"}
+## Reproduce the full results
+
+Run these commands from the course folder to regenerate the larger benchmark analysis. The full Stata workflow uses PyStata. R A8 and B4 use the shared comparison engine for the full analysis [@courseimplementation; @statapython].
+
+| Task | Stata | R | Python |
+|---|---|---|---|
+| Run the example for 2-hour glucose | `do scripts/b06-continuous-performance.do ogtt_2h` | `Rscript scripts/b06-continuous-performance.R ogtt_2h` | `python scripts/b06-continuous-performance.py --outcome ogtt_2h` |
+
+: Entry points for the same example [@statapython; @rmanual; @pythondocs]
+
+[Full Stata script](../scripts/b06-continuous-performance.do) · [Full R script](../scripts/b06-continuous-performance.R) · [Full Python script](../scripts/b06-continuous-performance.py) · [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+:::
 
 ## Scenario switches
 
@@ -123,7 +377,7 @@ Compare 8.5 mmol/L and 9.0 mmol/L exceedance, with the threshold probability on 
 ## Troubleshooting
 
 - If the analysis CSV cannot be found, reopen your terminal or statistical editor in the Quarto project directory [@cpmtutorial2026].
-- Check the software versions and package installation in [Set-up](../setup.qmd). For Stata’s bridge, use `python query` to confirm the course environment [@statapython; @cpmtutorial2026].
+- Check software versions and package installation in [Set-up](../setup.qmd). The full Stata replication uses PyStata. Use `python query` to check that environment [@statapython; @cpmtutorial2026].
 - If a fit reports separation or imputation failure, check the training sample, predictor coding and event counts before comparing results [@puhr2017; @vanbuuren2018].
 
 ## Write it up
@@ -138,10 +392,10 @@ Record the decisions and results from this step in the [reporting and appraisal 
 
 ## Further reading
 
-- [@vancalster2025]
-- [@riley2025bmj]
-- [@vickers2019]
-- [@rileycollins2023]
+- [Evaluation of performance measures in predictive artificial intelligence models to support medical decisions: Overview and guidance](<https://doi.org/10.1016/j.landig.2025.100916>) (2025) [@vancalster2025].
+- [Uncertainty of risk estimates from clinical prediction models](<https://doi.org/10.1136/bmj-2024-080749>) (2025) [@riley2025bmj].
+- [A simple, step-by-step guide to interpreting decision curve analysis](<https://doi.org/10.1186/s41512-019-0064-7>) (2019) [@vickers2019].
+- [Stability of clinical prediction models developed using statistical or machine learning methods](<https://doi.org/10.1002/bimj.202200302>) (2023) [@rileycollins2023].
 
 ## Check your understanding
 

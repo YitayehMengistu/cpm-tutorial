@@ -37,70 +37,345 @@ Choosing a model on accuracy, F1 or a reclassification index alone can hide poor
 
 Mean calibration compares overall averages. Weak calibration examines the intercept and slope. Moderate calibration asks whether observed frequencies agree with predictions across the spectrum. Strong calibration concerns agreement within all predictor profiles and is harder to establish [@vancalster2016].
 
-## Side-by-side command map
-
-Run these commands from the directory containing `_quarto.yml`. Stata uses the configured course Python environment for the shared validation calculations. R uses native code for the benchmarks, resampling and updating, with the shared comparison engine in A8 and B4 [@courseimplementation; @statapython].
-
-| Task | Stata | R | Python |
-|---|---|---|---|
-| Run the example for GDM (common) | `do scripts/a10-performance.do gdm` | `Rscript scripts/a10-performance.R gdm` | `python scripts/a10-performance.py --outcome gdm` |
-
-: Entry points for the same example [@statapython; @rmanual; @pythondocs]
-
 ## Code
+
+This walkthrough uses a three-predictor, complete-case model for GDM. To repeat it for pre-eclampsia, change the outcome to `preeclampsia` and replace `fpg_booking` with `sbp` in the predictor list. The full worked results below use the course benchmark with additional predictors. Estimate calibration, discrimination and net benefit after locking the model.
+
+Run from the folder that contains `_quarto.yml`. In R or Python, run the numbered blocks in order in the same session. In Stata, paste the blocks in order into one do-file and run it together.
 
 :::: {.panel-tabset group="language"}
 
 ### Stata
 
+#### Step 1. Load the teaching cohort
+
 ```stata
-* Performance assessment
-* Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-* Run from the Quarto project folder. Stata 18/19 with course Python.
-* Timing: seconds for tables, several minutes for resampling or tuning.
-args outcome reps
-do "scripts/cpm-course.do" "a10" "`outcome'" "`reps'"
+* Save any dataset open in Stata before replacing it with the teaching cohort.
+import delimited using "data/cpm_pregnancy_cohort.csv", clear varnames(1) asdouble
+```
+
+#### Step 2. Choose the outcome and predictors
+
+```stata
+* Use GDM status as the outcome. A value of 1 is an event and 0 is no event.
+local outcome gdm
+* Save the names of three measurements available at booking.
+local predictors age bmi fpg_booking
+
+* Count missing values across the outcome, inputs and booking year.
+egen byte missing_count = rowmiss(`outcome' `predictors' booking_year)
+* Keep rows where the required values are all available.
+keep if missing_count == 0
+```
+
+#### Step 3. Fit the model in the earlier years
+
+```stata
+* Fit a logistic model to bookings up to 2022.
+logit `outcome' `predictors' if booking_year <= 2022
+```
+
+#### Step 4. Measure discrimination and calibration on held-out patients
+
+```stata
+* Obtain probabilities from the development fit.
+predict double risk if booking_year >= 2023, pr
+* Obtain log-odds from the same development fit.
+predict double lp if booking_year >= 2023, xb
+* Keep the rows available for the held-out calculation.
+keep if booking_year >= 2023
+* Read the AUROC for the predictions in the held-out patients.
+roctab `outcome' risk
+* Square the errors in each probability prediction.
+generate double squared_error = (`outcome' - risk)^2
+* Read the mean squared error as the Brier score.
+summarize squared_error
+* Read the mean observed outcome first.
+quietly summarize `outcome', meanonly
+* Store the observed risk before running the next summary.
+scalar observed_mean = r(mean)
+* Read the mean predicted probability next.
+quietly summarize risk, meanonly
+* Compare observed risk with mean predicted risk.
+display "Observed/expected = " observed_mean / r(mean)
+* Regress the held-out outcome on the old log-odds to check the calibration slope.
+logit `outcome' lp
+* Display the calibration slope, with 1 as the reference value.
+display "Calibration slope = " _b[lp]
+* Fit a calibration intercept with the old log-odds slope fixed at one.
+glm `outcome', family(binomial) link(logit) offset(lp)
+* Compare the calibration intercept with its reference value of zero.
+display "Calibration intercept = " _b[_cons]
+```
+
+#### Step 5. Calculate net benefit at a teaching threshold
+
+```stata
+* Set the teaching threshold for a decision based on predicted probability.
+scalar threshold = .10
+* Calculate the fraction of all patients correctly selected by the model.
+generate byte tp = (risk >= threshold) & (`outcome' == 1)
+* Calculate the fraction of all patients incorrectly selected by the model.
+generate byte fp = (risk >= threshold) & (`outcome' == 0)
+* Read the proportion of true positive decisions.
+quietly summarize tp, meanonly
+* Save it before the next summary.
+scalar tp_rate = r(mean)
+* Read the proportion of false positive decisions.
+quietly summarize fp, meanonly
+* Convert the threshold to the weight for a false positive decision.
+scalar weight = threshold / (1 - threshold)
+* Report the model's net benefit.
+display "Model = " tp_rate - r(mean) * weight
+* Report net benefit for acting on everyone and for acting on no one.
+display "Act on all = " observed_mean - (1 - observed_mean) * weight "    Act on none = 0"
+```
+
+#### Step 6. Plot observed against predicted risk
+
+```stata
+* Retain the patient-level table for use after the grouped graph.
+preserve
+* Divide the held-out records into ten bands by predicted probability.
+xtile band = risk, nq(10)
+* Compute mean observed and predicted risk for each band.
+collapse (mean) observed = `outcome' expected = risk, by(band)
+* Plot those points with a diagonal for equal observed and predicted probability.
+twoway (scatter observed expected) (function y=x, range(0 1)), ///
+    xtitle("Mean predicted risk") ytitle("Observed event proportion") legend(off)
+* Return to the original held-out patient rows.
+restore
 ```
 
 ### R
 
+#### Step 1. Load the teaching cohort
+
 ```r
-# Performance assessment
-# Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-# R 4.5.0 for the core worked examples. Run from the Quarto project folder.
-# Timing: seconds for tables, several minutes for resampling or tuning.
-source("scripts/cpm-course.R")
-arguments <- commandArgs(trailingOnly = TRUE)
-outcome <- if (length(arguments) >= 1L) arguments[1] else NULL
-repetitions <- if (length(arguments) >= 2L) as.integer(arguments[2]) else 500L
-course_run("a10", outcome = outcome, reps = repetitions)
+# Store the CSV as a data frame called df. Each row is one pregnancy.
+df <- read.csv("data/cpm_pregnancy_cohort.csv")
+```
+
+#### Step 2. Choose the outcome and predictors
+
+```r
+# Use GDM status as the outcome. A value of 1 is an event and 0 is no event.
+outcome <- "gdm"
+# Use three measurements available at booking as predictors.
+predictors <- c("age", "bmi", "fpg_booking")
+
+# Identify the columns required for this complete-case example.
+needed <- c(outcome, predictors, "booking_year")
+# Keep only rows with complete values for those columns.
+df <- df[complete.cases(df[needed]), ]
+# Build the model formula from the outcome and predictor names.
+formula <- reformulate(predictors, response = outcome)
+```
+
+#### Step 3. Fit the model in the earlier years
+
+```r
+# Select early bookings as the development data.
+train <- df[df$booking_year <= 2022, ]
+# Reserve all 2023–2024 rows for evaluating the locked model.
+test <- df[df$booking_year >= 2023, ]
+
+# Fit a logistic model using only the development data.
+model <- glm(formula, data = train, family = binomial())
+```
+
+#### Step 4. Measure discrimination and calibration on held-out patients
+
+```r
+# Predict each held-out patient's probability using the development fit.
+test$risk <- predict(model, newdata = test, type = "response")
+# Read the observed binary outcome for the same patients.
+y <- test[[outcome]]
+# Flag the patients who experienced the event.
+events <- y == 1
+# Count the cases and non-cases needed for the rank-based AUROC.
+n_event <- sum(events)
+# Count the patients available for comparison with cases.
+n_nonevent <- sum(!events)
+# Sum the ranks of the cases, averaging tied predicted values.
+event_ranks <- sum(rank(test$risk)[events])
+# Convert the rank sum to the fraction of concordant case/non-case pairs.
+auc <- (event_ranks - n_event * (n_event + 1) / 2) / (n_event * n_nonevent)
+# Report discrimination with 0.5 as the chance reference.
+print(c(AUROC = auc))
+# Calculate average squared error of the predicted probabilities.
+print(c(Brier = mean((y - test$risk)^2)))
+# Compare the total observed event count with the expected count.
+print(c(observed_expected = sum(y) / sum(test$risk)))
+# Obtain the model's log-odds before applying the logistic transformation.
+test$lp <- predict(model, newdata = test, type = "link")
+# Fit an intercept and slope to the old linear predictor in the test data.
+recalibration <- glm(reformulate("lp", outcome), data = test, family = binomial())
+# Report the calibration slope, with 1 as the reference value.
+print(coef(recalibration)["lp"])
+# Specify an offset model that keeps the old log-odds slope at one.
+offset_formula <- as.formula(paste(outcome, "~ offset(lp)"))
+# Estimate only the calibration intercept for the held-out records.
+calibration_in_large <- glm(offset_formula, data = test, family = binomial())
+# Compare the calibration intercept with its reference value of zero.
+print(coef(calibration_in_large))
+```
+
+#### Step 5. Calculate net benefit at a teaching threshold
+
+```r
+# Use a 10% predicted-risk threshold as a teaching input.
+threshold <- 0.10
+# Flag patients who would receive the action under this rule.
+act <- test$risk >= threshold
+# Count true positive decisions as a proportion of all evaluated patients.
+tp <- mean(act & y == 1)
+# Count false positive decisions on the same denominator.
+fp <- mean(act & y == 0)
+# Translate the threshold into the weight for a false positive decision.
+weight <- threshold / (1 - threshold)
+# Compare this model with acting on everyone or no one.
+print(c(model = tp - fp * weight, all = mean(y) - (1 - mean(y)) * weight, none = 0))
+```
+
+#### Step 6. Plot observed against predicted risk
+
+```r
+# Find risk cut-offs that put similar numbers of records in each band.
+breaks <- unique(quantile(test$risk, probs = seq(0, 1, by = 0.1)))
+# Assign each held-out patient to a risk band.
+band <- cut(test$risk, breaks = breaks, include.lowest = TRUE)
+# Average the predicted risks and observed outcomes within each band.
+points <- aggregate(test[c("risk", outcome)], list(band = band), mean)
+# Plot the observed proportion against mean predicted risk.
+plot(points$risk, points[[outcome]], xlim = c(0, 1), ylim = c(0, 1),
+  xlab = "Mean predicted risk", ylab = "Observed event proportion")
+# Add the line of equal observed and predicted risk.
+abline(0, 1, col = "grey")
 ```
 
 ### Python
 
+#### Step 1. Load the teaching cohort
+
 ```python
-"""Performance assessment.
+# Load pandas so Python can work with a table of patient records.
+import pandas as pd
+# Store the CSV as a data frame called df. Each row is one pregnancy.
+df = pd.read_csv("data/cpm_pregnancy_cohort.csv")
+```
 
-Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-Python 3.12.16. Timing: seconds for tables, minutes for resampling or tuning.
-Run from the Quarto project folder.
-"""
-from cpm_examples import main
+#### Step 2. Choose the outcome and predictors
 
-if __name__ == "__main__":
-    main("a10")
+```python
+# Use GDM status as the outcome. A value of 1 is an event and 0 is no event.
+outcome = "gdm"
+# Use three measurements available at booking as predictors.
+predictors = ["age", "bmi", "fpg_booking"]
+
+# Keep rows with the outcome, all three inputs and a known booking year.
+df = df.dropna(subset=[outcome, *predictors, "booking_year"]).copy()
+# Write the model formula as outcome ~ predictor + predictor + predictor.
+formula = f"{outcome} ~ {' + '.join(predictors)}"
+```
+
+#### Step 3. Fit the model in the earlier years
+
+```python
+# Import the formula interface for fitting regression models.
+import statsmodels.formula.api as smf
+# Select early bookings as the development data.
+train = df.loc[df["booking_year"] <= 2022].copy()
+# Reserve all 2023–2024 rows for evaluating the locked model.
+test = df.loc[df["booking_year"] >= 2023].copy()
+
+# Fit a logistic model using only the development data.
+model = smf.logit(formula, data=train).fit(disp=False)
+```
+
+#### Step 4. Measure discrimination and calibration on held-out patients
+
+```python
+# Import NumPy for numerical operations.
+import numpy as np
+# Import the metric that compares how the model ranks cases and non-cases.
+from sklearn.metrics import roc_auc_score
+# Predict each held-out patient's probability using the development fit.
+test["risk"] = model.predict(test)
+# Read the observed binary outcome for the same patients.
+y = test[outcome]
+# Keep the predicted probabilities in a short variable for the metrics.
+risk = test["risk"]
+# Inspect rank discrimination, with 0.5 as the chance reference.
+print("AUROC:", roc_auc_score(y, risk))
+# Calculate average squared error of the predicted probabilities.
+print("Brier score:", np.mean((y - risk) ** 2))
+# Compare the total observed event count with the expected count.
+print("Observed/expected:", y.sum() / risk.sum())
+# Obtain the model's log-odds before applying the logistic transformation.
+test["lp"] = model.predict(test, which="linear")
+# Fit an intercept and slope to the old linear predictor in the test data.
+recalibration = smf.logit(f"{outcome} ~ lp", data=test).fit(disp=False)
+# Report the calibration slope. Values below one indicate predictions that vary too much.
+print("Calibration slope:", recalibration.params["lp"])
+# Import the binomial family for a calibration model with slope fixed at one.
+import statsmodels.api as sm
+# Offset leaves the old prediction slope fixed and estimates a mean calibration adjustment.
+calibration_in_large = smf.glm(f"{outcome} ~ 1", data=test,
+                              family=sm.families.Binomial(), offset=test["lp"]).fit()
+# Compare the calibration intercept with its reference value of zero.
+print("Calibration intercept:", calibration_in_large.params["Intercept"])
+```
+
+#### Step 5. Calculate net benefit at a teaching threshold
+
+```python
+# Use a 10% predicted-risk threshold as a teaching input.
+threshold = 0.10
+# Flag patients who would receive the action under this rule.
+act = risk >= threshold
+# Count true positive decisions as a proportion of all evaluated patients.
+tp = np.mean(act & (y == 1))
+# Count false positive decisions on the same denominator.
+fp = np.mean(act & (y == 0))
+# Translate the threshold into the weight for a false positive decision.
+weight = threshold / (1 - threshold)
+# Subtract weighted false positives from the true-positive proportion.
+print("Model net benefit:", tp - fp * weight)
+# Print the net benefit for acting on everyone. Acting on no one gives zero.
+print("Act on all:", y.mean() - (1 - y.mean()) * weight)
+```
+
+#### Step 6. Plot observed against predicted risk
+
+```python
+# Import the plotting functions.
+import matplotlib.pyplot as plt
+# Group held-out patients into ten bands ordered by predicted probability.
+groups = pd.qcut(test["risk"], q=10, duplicates="drop")
+# Calculate the observed and predicted mean risk in each band.
+points = test.groupby(groups, observed=True)[[outcome, "risk"]].mean()
+# Put mean predicted probability on x and the observed event proportion on y.
+plt.scatter(points["risk"], points[outcome])
+# Draw equal observed and predicted risk as a reference.
+plt.plot([0, 1], [0, 1], color="grey")
+# Label both axes so each point can be interpreted.
+plt.xlabel("Mean predicted risk")
+# Label the observed proportion axis.
+plt.ylabel("Observed event proportion")
+# View the grouped calibration plot.
+plt.show()
 ```
 
 ::::
 
-### Downloads
+**Run all steps.** [Stata walkthrough](../scripts/a10-performance-walkthrough.do) · [R walkthrough](../scripts/a10-performance-walkthrough.R) · [Python walkthrough](../scripts/a10-performance-walkthrough.py)
 
-- [Stata do-file](../scripts/a10-performance.do)
-- [R script](../scripts/a10-performance.R)
-- [Python script](../scripts/a10-performance.py)
-- [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+**Check your result.** The calibration intercept has a reference value of 0. O/E and the calibration slope have a reference value of 1. The 10% decision threshold is an exercise input. For the pre-eclampsia exercise, set it to 3%.
 
 ## What you should see
+
+The tables below report the full worked analysis and its sensitivity checks.
 
 :::: {.panel-tabset group="outcome"}
 
@@ -150,6 +425,20 @@ if __name__ == "__main__":
 
 ::::
 
+::: {#side-by-side-command-map .callout-note collapse="true"}
+## Reproduce the full results
+
+Run these commands from the course folder to regenerate the larger benchmark analysis. The full Stata workflow uses PyStata. R A8 and B4 use the shared comparison engine for the full analysis [@courseimplementation; @statapython].
+
+| Task | Stata | R | Python |
+|---|---|---|---|
+| Run the example for GDM (common) | `do scripts/a10-performance.do gdm` | `Rscript scripts/a10-performance.R gdm` | `python scripts/a10-performance.py --outcome gdm` |
+
+: Entry points for the same example [@statapython; @rmanual; @pythondocs]
+
+[Full Stata script](../scripts/a10-performance.do) · [Full R script](../scripts/a10-performance.R) · [Full Python script](../scripts/a10-performance.py) · [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+:::
+
 ## Scenario switches
 
 Keep the model fixed and change the threshold using the prespecified ranges from A1. [@courseimplementation]
@@ -159,7 +448,7 @@ Use `preeclampsia` as the outcome argument in the Stata and R command map, or `-
 ## Troubleshooting
 
 - If the analysis CSV cannot be found, reopen your terminal or statistical editor in the Quarto project directory [@cpmtutorial2026].
-- Check the software versions and package installation in [Set-up](../setup.qmd). For Stata’s bridge, use `python query` to confirm the course environment [@statapython; @cpmtutorial2026].
+- Check software versions and package installation in [Set-up](../setup.qmd). The full Stata replication uses PyStata. Use `python query` to check that environment [@statapython; @cpmtutorial2026].
 - If a fit reports separation or imputation failure, check the training sample, predictor coding and event counts before comparing results [@puhr2017; @vanbuuren2018].
 
 ## Write it up
@@ -174,10 +463,10 @@ Record the decisions and results from this step in the [reporting and appraisal 
 
 ## Further reading
 
-- [@vancalster2025]
-- [@vancalster2016]
-- [@austin2019]
-- [@vickers2019]
+- [Evaluation of performance measures in predictive artificial intelligence models to support medical decisions: Overview and guidance](<https://doi.org/10.1016/j.landig.2025.100916>) (2025) [@vancalster2025].
+- [A calibration hierarchy for risk models was defined: from utopia to empirical data](<https://doi.org/10.1016/j.jclinepi.2015.12.005>) (2016) [@vancalster2016].
+- [The Integrated Calibration Index (ICI) and related metrics for quantifying the calibration of logistic regression models](<https://doi.org/10.1002/sim.8281>) (2019) [@austin2019].
+- [A simple, step-by-step guide to interpreting decision curve analysis](<https://doi.org/10.1186/s41512-019-0064-7>) (2019) [@vickers2019].
 
 ## Check your understanding
 

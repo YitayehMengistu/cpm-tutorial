@@ -33,70 +33,233 @@ Save the coefficient covariance and residual degrees of freedom alongside the mo
 Using one residual SD when error spread changes across the prediction range can give poor individual interval coverage. Check the intervals on later records [@riley2025bmj; @vancalster2025].
 :::
 
-## Side-by-side command map
-
-Run these commands from the directory containing `_quarto.yml`. Stata uses the configured course Python environment for the shared validation calculations. R uses native code for the benchmarks, resampling and updating, with the shared comparison engine in A8 and B4 [@courseimplementation; @statapython].
-
-| Task | Stata | R | Python |
-|---|---|---|---|
-| Run the example for 2-hour glucose | `do scripts/b03-linear-benchmark.do ogtt_2h` | `Rscript scripts/b03-linear-benchmark.R ogtt_2h` | `python scripts/b03-linear-benchmark.py --outcome ogtt_2h` |
-
-: Entry points for the same example [@statapython; @rmanual; @pythondocs]
-
 ## Code
+
+This walkthrough uses three booking measurements and complete records to teach the calculation for 2-hour glucose. The full worked results below use the course benchmark with additional predictors. Fit a linear benchmark, derive individual prediction intervals and try a spline for BMI.
+
+Run from the folder that contains `_quarto.yml`. In R or Python, run the numbered blocks in order in the same session. In Stata, paste the blocks in order into one do-file and run it together.
 
 :::: {.panel-tabset group="language"}
 
 ### Stata
 
+#### Step 1. Load the teaching cohort
+
 ```stata
-* Linear regression benchmark
-* Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-* Run from the Quarto project folder. Stata 18/19 with course Python.
-* Timing: seconds for tables, several minutes for resampling or tuning.
-args outcome reps
-do "scripts/cpm-course.do" "b03" "`outcome'" "`reps'"
+* Save any dataset open in Stata before replacing it with the teaching cohort.
+import delimited using "data/cpm_pregnancy_cohort.csv", clear varnames(1) asdouble
+```
+
+#### Step 2. Choose the outcome and predictors
+
+```stata
+* Use measured 2-hour glucose in mmol/L as the continuous outcome.
+local outcome ogtt_2h
+* Save the names of three measurements available at booking.
+local predictors age bmi fpg_booking
+
+* Count missing values across the outcome, inputs and booking year.
+egen byte missing_count = rowmiss(`outcome' `predictors' booking_year)
+* Keep rows where the required values are all available.
+keep if missing_count == 0
+```
+
+#### Step 3. Fit the model in the earlier years
+
+```stata
+* Fit ordinary least squares to bookings up to 2022.
+regress `outcome' `predictors' if booking_year <= 2022
+```
+
+#### Step 4. Predict glucose and an interval for a future observation
+
+```stata
+* Show the fitted coefficients for transcribing the equation.
+matrix list e(b)
+* Display the residual SD in mmol/L.
+display "Residual SD = " e(rmse)
+* Predict the conditional mean for a later patient.
+predict double fitted_glucose if booking_year >= 2023, xb
+* Include individual residual spread and uncertainty of the estimated mean.
+predict double se_forecast if booking_year >= 2023, stdf
+* Use a two-sided 95% t critical value with the residual degrees of freedom.
+scalar critical = invttail(e(df_r), .025)
+* Find the lower bound of the prediction interval.
+generate double lower = fitted_glucose - critical * se_forecast if booking_year >= 2023
+* Find the upper bound of the prediction interval.
+generate double upper = fitted_glucose + critical * se_forecast if booking_year >= 2023
+* Sort the later years first so the list starts with held-out patients.
+gsort -booking_year
+* Display five fitted means and interval bounds in mmol/L.
+list id fitted_glucose lower upper in 1/5
+```
+
+#### Step 5. Check residuals and try a curved BMI term
+
+```stata
+* Plot residuals against fitted means for the development fit.
+rvfplot, yline(0)
+* Add two restricted cubic spline terms using the three BMI knots from A6.
+mkspline bmi_spline = bmi, cubic knots(20 27 38)
+* Fit the glucose outcome on the same records using the spline terms.
+regress `outcome' age bmi_spline1 bmi_spline2 fpg_booking if booking_year <= 2022
+* Apply the spline model to patients in later years.
+predict double spline_glucose if booking_year >= 2023, xb
+* Inspect predictions beside the earlier linear benchmark.
+list id fitted_glucose spline_glucose in 1/5
 ```
 
 ### R
 
+#### Step 1. Load the teaching cohort
+
 ```r
-# Linear regression benchmark
-# Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-# R 4.5.0 for the core worked examples. Run from the Quarto project folder.
-# Timing: seconds for tables, several minutes for resampling or tuning.
-source("scripts/cpm-course.R")
-arguments <- commandArgs(trailingOnly = TRUE)
-outcome <- if (length(arguments) >= 1L) arguments[1] else NULL
-repetitions <- if (length(arguments) >= 2L) as.integer(arguments[2]) else 500L
-course_run("b03", outcome = outcome, reps = repetitions)
+# Store the CSV as a data frame called df. Each row is one pregnancy.
+df <- read.csv("data/cpm_pregnancy_cohort.csv")
+```
+
+#### Step 2. Choose the outcome and predictors
+
+```r
+# Use measured 2-hour glucose in mmol/L as the continuous outcome.
+outcome <- "ogtt_2h"
+# Use three measurements available at booking as predictors.
+predictors <- c("age", "bmi", "fpg_booking")
+
+# Identify the columns required for this complete-case example.
+needed <- c(outcome, predictors, "booking_year")
+# Keep only rows with complete values for those columns.
+df <- df[complete.cases(df[needed]), ]
+# Build the model formula from the outcome and predictor names.
+formula <- reformulate(predictors, response = outcome)
+```
+
+#### Step 3. Fit the model in the earlier years
+
+```r
+# Select early bookings as the development data.
+train <- df[df$booking_year <= 2022, ]
+# Reserve all 2023–2024 rows for evaluating the locked model.
+test <- df[df$booking_year >= 2023, ]
+
+# Fit ordinary least squares using only the development data.
+model <- lm(formula, data = train)
+```
+
+#### Step 4. Predict glucose and an interval for a future observation
+
+```r
+# Display fitted coefficients so the equation can be transcribed.
+print(coef(model))
+# The residual SD measures the remaining spread in glucose around the mean.
+print(sigma(model))
+# Request 95% prediction intervals for individual future measurements.
+estimates <- predict(model, newdata = test, interval = "prediction", level = 0.95)
+# Print five fitted means and their lower and upper bounds in mmol/L.
+print(head(estimates, 5))
+```
+
+#### Step 5. Check residuals and try a curved BMI term
+
+```r
+# Plot residuals against the fitted means to inspect changes in spread.
+plot(fitted(model), residuals(model), xlab = "Fitted glucose", ylab = "Residual")
+# Add a horizontal line where the residual is zero.
+abline(h = 0)
+# Allow BMI to bend, using the three knots from A6.
+spline_formula <- ogtt_2h ~ age + splines::ns(bmi, knots = 27, Boundary.knots = c(20, 38)) + fpg_booking
+# Fit the same outcome on the same earlier records.
+spline_model <- lm(spline_formula, data = train)
+# Compare predictions from the spline on the later rows.
+print(head(predict(spline_model, newdata = test)))
 ```
 
 ### Python
 
+#### Step 1. Load the teaching cohort
+
 ```python
-"""Linear regression benchmark.
+# Load pandas so Python can work with a table of patient records.
+import pandas as pd
+# Store the CSV as a data frame called df. Each row is one pregnancy.
+df = pd.read_csv("data/cpm_pregnancy_cohort.csv")
+```
 
-Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-Python 3.12.16. Timing: seconds for tables, minutes for resampling or tuning.
-Run from the Quarto project folder.
-"""
-from cpm_examples import main
+#### Step 2. Choose the outcome and predictors
 
-if __name__ == "__main__":
-    main("b03")
+```python
+# Use measured 2-hour glucose in mmol/L as the continuous outcome.
+outcome = "ogtt_2h"
+# Use three measurements available at booking as predictors.
+predictors = ["age", "bmi", "fpg_booking"]
+
+# Keep rows with the outcome, all three inputs and a known booking year.
+df = df.dropna(subset=[outcome, *predictors, "booking_year"]).copy()
+# Write the model formula as outcome ~ predictor + predictor + predictor.
+formula = f"{outcome} ~ {' + '.join(predictors)}"
+```
+
+#### Step 3. Fit the model in the earlier years
+
+```python
+# Import the formula interface for fitting regression models.
+import statsmodels.formula.api as smf
+# Select early bookings as the development data.
+train = df.loc[df["booking_year"] <= 2022].copy()
+# Reserve all 2023–2024 rows for evaluating the locked model.
+test = df.loc[df["booking_year"] >= 2023].copy()
+
+# Fit ordinary least squares using only the development data.
+model = smf.ols(formula, data=train).fit()
+```
+
+#### Step 4. Predict glucose and an interval for a future observation
+
+```python
+# Display fitted coefficients so the equation can be transcribed.
+print(model.params)
+# The residual SD measures the remaining spread in glucose around the mean.
+print("Residual SD in mmol/L:", model.mse_resid**0.5)
+# Compute fitted means and both kinds of intervals for later patients.
+estimates = model.get_prediction(test).summary_frame(alpha=0.05)
+# Select the mean and the two bounds of the individual prediction interval.
+columns = ["mean", "obs_ci_lower", "obs_ci_upper"]
+# Print five predictions in mmol/L.
+print(estimates[columns].head())
+```
+
+#### Step 5. Check residuals and try a curved BMI term
+
+```python
+# Import a plotting tool to inspect the residual pattern.
+import matplotlib.pyplot as plt
+# Compare residual error and fitted mean in the development data.
+plt.scatter(model.fittedvalues, model.resid, alpha=0.2)
+# Draw a reference where the residual is zero.
+plt.axhline(0, color="black")
+# Label the two axes in mmol/L.
+plt.xlabel("Fitted glucose (mmol/L)")
+# Label the signed prediction errors.
+plt.ylabel("Residual (mmol/L)")
+# View the plot before fitting the curved alternative.
+plt.show()
+# Allow BMI to bend, using the three knots from A6.
+spline_formula = "ogtt_2h ~ age + cr(bmi, knots=[27], lower_bound=20, upper_bound=38, constraints='center') + fpg_booking"
+# Fit the same outcome on the same earlier records.
+spline_model = smf.ols(spline_formula, data=train).fit()
+# Compare predictions from the spline on the later rows.
+print(spline_model.predict(test).head())
 ```
 
 ::::
 
-### Downloads
+**Run all steps.** [Stata walkthrough](../scripts/b03-linear-benchmark-walkthrough.do) · [R walkthrough](../scripts/b03-linear-benchmark-walkthrough.R) · [Python walkthrough](../scripts/b03-linear-benchmark-walkthrough.py)
 
-- [Stata do-file](../scripts/b03-linear-benchmark.do)
-- [R script](../scripts/b03-linear-benchmark.R)
-- [Python script](../scripts/b03-linear-benchmark.py)
-- [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+**Check your result.** Each lower bound is below its fitted mean, and each upper bound is above it. Individual prediction intervals include person-to-person variation around the conditional mean.
 
 ## What you should see
+
+The tables below report the full worked analysis and its sensitivity checks.
 
 | Records | Parameters | Residual SD | Condition number |
 | ---: | ---: | ---: | ---: |
@@ -108,6 +271,19 @@ if __name__ == "__main__":
 
 ![Residuals plotted against fitted 2-hour glucose with a zero reference](../outputs/ogtt_2h-residuals.svg)
 
+::: {#side-by-side-command-map .callout-note collapse="true"}
+## Reproduce the full results
+
+Run these commands from the course folder to regenerate the larger benchmark analysis. The full Stata workflow uses PyStata. R A8 and B4 use the shared comparison engine for the full analysis [@courseimplementation; @statapython].
+
+| Task | Stata | R | Python |
+|---|---|---|---|
+| Run the example for 2-hour glucose | `do scripts/b03-linear-benchmark.do ogtt_2h` | `Rscript scripts/b03-linear-benchmark.R ogtt_2h` | `python scripts/b03-linear-benchmark.py --outcome ogtt_2h` |
+
+: Entry points for the same example [@statapython; @rmanual; @pythondocs]
+
+[Full Stata script](../scripts/b03-linear-benchmark.do) · [Full R script](../scripts/b03-linear-benchmark.R) · [Full Python script](../scripts/b03-linear-benchmark.py) · [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+:::
 
 ## Scenario switches
 
@@ -116,7 +292,7 @@ Compare the residual SD against the spread in the original glucose measurements.
 ## Troubleshooting
 
 - If the analysis CSV cannot be found, reopen your terminal or statistical editor in the Quarto project directory [@cpmtutorial2026].
-- Check the software versions and package installation in [Set-up](../setup.qmd). For Stata’s bridge, use `python query` to confirm the course environment [@statapython; @cpmtutorial2026].
+- Check software versions and package installation in [Set-up](../setup.qmd). The full Stata replication uses PyStata. Use `python query` to check that environment [@statapython; @cpmtutorial2026].
 - If a fit reports separation or imputation failure, check the training sample, predictor coding and event counts before comparing results [@puhr2017; @vanbuuren2018].
 
 ## Write it up
@@ -131,10 +307,10 @@ Record the decisions and results from this step in the [reporting and appraisal 
 
 ## Further reading
 
-- [@riley2019part1]
-- [@harrell2015]
-- [@riley2025bmj]
-- [@bonnett2019]
+- [Minimum sample size for developing a multivariable prediction model: PART I - Continuous outcomes](<https://doi.org/10.1002/sim.7993>) (2019) [@riley2019part1].
+- [Regression Modeling Strategies](<https://doi.org/10.1007/978-3-319-19425-7>) (2015) [@harrell2015].
+- [Uncertainty of risk estimates from clinical prediction models](<https://doi.org/10.1136/bmj-2024-080749>) (2025) [@riley2025bmj].
+- [Guide to presenting clinical prediction models for use in clinical settings](<https://doi.org/10.1136/bmj.l737>) (2019) [@bonnett2019].
 
 ## Check your understanding
 

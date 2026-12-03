@@ -33,70 +33,230 @@ Report all mean-model results with their selected settings and compare RMSE, MAE
 Treating a predicted mean or centile as a probability gives an invalid input for decision curves. Estimate the exceedance probability from a predictive distribution and check its calibration [@riley2025bmj; @vickers2019].
 :::
 
-## Side-by-side command map
-
-Run these commands from the directory containing `_quarto.yml`. Stata uses the configured course Python environment for the shared validation calculations. R uses native code for the benchmarks, resampling and updating, with the shared comparison engine in A8 and B4 [@courseimplementation; @statapython].
-
-| Task | Stata | R | Python |
-|---|---|---|---|
-| Run the example for 2-hour glucose | `do scripts/b04-continuous-alternatives.do ogtt_2h` | `Rscript scripts/b04-continuous-alternatives.R ogtt_2h` | `python scripts/b04-continuous-alternatives.py --outcome ogtt_2h` |
-
-: Entry points for the same example [@sklearnmethods; @statah2o]
-
 ## Code
+
+This walkthrough uses three booking measurements and complete records to teach the calculation for 2-hour glucose. The full worked results below use the course benchmark with additional predictors. Tune a lasso on development folds, then compare it with ordinary least squares in later years. The R tab uses glmnet. The full comparison below also explores the other estimators.
+
+Run from the folder that contains `_quarto.yml`. In R or Python, run the numbered blocks in order in the same session. In Stata, paste the blocks in order into one do-file and run it together.
 
 :::: {.panel-tabset group="language"}
 
 ### Stata
 
+#### Step 1. Load the teaching cohort
+
 ```stata
-* Alternative methods for continuous outcomes
-* Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-* Run from the Quarto project folder. Stata 18/19 with course Python.
-* Timing: seconds for tables, several minutes for resampling or tuning.
-args outcome reps
-do "scripts/cpm-course.do" "b04" "`outcome'" "`reps'"
+* Save any dataset open in Stata before replacing it with the teaching cohort.
+import delimited using "data/cpm_pregnancy_cohort.csv", clear varnames(1) asdouble
+```
+
+#### Step 2. Choose the outcome and predictors
+
+```stata
+* Use measured 2-hour glucose in mmol/L as the continuous outcome.
+local outcome ogtt_2h
+* Save the names of three measurements available at booking.
+local predictors age bmi fpg_booking
+
+* Count missing values across the outcome, inputs and booking year.
+egen byte missing_count = rowmiss(`outcome' `predictors' booking_year)
+* Keep rows where the required values are all available.
+keep if missing_count == 0
+```
+
+#### Step 3. Fit the model in the earlier years
+
+```stata
+* Fit ordinary least squares to bookings up to 2022.
+regress `outcome' `predictors' if booking_year <= 2022
+```
+
+#### Step 4. Tune a lasso in the development data
+
+```stata
+* Predict with the ordinary regression fit first.
+predict double baseline if booking_year >= 2023, xb
+* Use five development folds to choose a lasso penalty, then fit on those years.
+lasso linear `outcome' `predictors' if booking_year <= 2022, selection(cv, folds(5)) rseed(2026)
+```
+
+#### Step 5. Compare held-out RMSE
+
+```stata
+* Apply the lasso coefficients to the later years using the same prediction scale.
+predict double penalised if booking_year >= 2023, xb
+* Compute each ordinary regression prediction's squared error.
+generate double baseline_sq = (`outcome' - baseline)^2 if booking_year >= 2023
+* Compute each lasso prediction's squared error for the same patients.
+generate double lasso_sq = (`outcome' - penalised)^2 if booking_year >= 2023
+* Read the average squared error of the ordinary regression.
+quietly summarize baseline_sq, meanonly
+* Display the ordinary regression RMSE.
+display "Ordinary regression RMSE = " sqrt(r(mean))
+* Read the average squared error of the lasso.
+quietly summarize lasso_sq, meanonly
+* Display the lasso RMSE on the same scale.
+display "Lasso RMSE = " sqrt(r(mean))
 ```
 
 ### R
 
+#### Step 1. Load the teaching cohort
+
 ```r
-# Alternative methods for continuous outcomes
-# Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-# R 4.5.0 for the core worked examples. Run from the Quarto project folder.
-# Timing: seconds for tables, several minutes for resampling or tuning.
-source("scripts/cpm-course.R")
-arguments <- commandArgs(trailingOnly = TRUE)
-outcome <- if (length(arguments) >= 1L) arguments[1] else NULL
-repetitions <- if (length(arguments) >= 2L) as.integer(arguments[2]) else 500L
-course_run("b04", outcome = outcome, reps = repetitions)
+# Store the CSV as a data frame called df. Each row is one pregnancy.
+df <- read.csv("data/cpm_pregnancy_cohort.csv")
+```
+
+#### Step 2. Choose the outcome and predictors
+
+```r
+# Use measured 2-hour glucose in mmol/L as the continuous outcome.
+outcome <- "ogtt_2h"
+# Use three measurements available at booking as predictors.
+predictors <- c("age", "bmi", "fpg_booking")
+
+# Identify the columns required for this complete-case example.
+needed <- c(outcome, predictors, "booking_year")
+# Keep only rows with complete values for those columns.
+df <- df[complete.cases(df[needed]), ]
+# Build the model formula from the outcome and predictor names.
+formula <- reformulate(predictors, response = outcome)
+```
+
+#### Step 3. Fit the model in the earlier years
+
+```r
+# Select early bookings as the development data.
+train <- df[df$booking_year <= 2022, ]
+# Reserve all 2023–2024 rows for evaluating the locked model.
+test <- df[df$booking_year >= 2023, ]
+
+# Fit ordinary least squares using only the development data.
+model <- lm(formula, data = train)
+```
+
+#### Step 4. Tune a lasso in the development data
+
+```r
+# Fix the random fold assignments so you can repeat the example.
+set.seed(2026)
+# Convert the predictor columns into the numeric matrix glmnet expects.
+x_train <- as.matrix(train[predictors])
+# Read the outcomes in the same row order as x_train.
+y_train <- train[[outcome]]
+# Select a lasso penalty with five-fold cross-validation of the training rows.
+lasso <- glmnet::cv.glmnet(x_train, y_train, family = "gaussian", alpha = 1,
+  nfolds = 5, type.measure = "mse")
+# Read the penalty minimising the average validation error.
+print(lasso$lambda.min)
+```
+
+#### Step 5. Compare held-out RMSE
+
+```r
+# Get the ordinary regression model's predictions for the later rows.
+baseline <- predict(model, newdata = test)
+# Construct the later predictor matrix with the same column order.
+x_test <- as.matrix(test[predictors])
+# Apply the lasso at the penalty chosen in training.
+penalised <- drop(predict(lasso, newx = x_test, s = "lambda.min", type = "response"))
+# Read the matching observed outcomes.
+observed <- test[[outcome]]
+# Square prediction errors separately for ordinary regression and lasso.
+errors <- cbind(ordinary = (observed - baseline)^2, lasso = (observed - penalised)^2)
+# Compute RMSE on the same later records for both models.
+print(sqrt(colMeans(errors)))
 ```
 
 ### Python
 
+#### Step 1. Load the teaching cohort
+
 ```python
-"""Alternative methods for continuous outcomes.
+# Load pandas so Python can work with a table of patient records.
+import pandas as pd
+# Store the CSV as a data frame called df. Each row is one pregnancy.
+df = pd.read_csv("data/cpm_pregnancy_cohort.csv")
+```
 
-Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-Python 3.12.16. Timing: seconds for tables, minutes for resampling or tuning.
-Run from the Quarto project folder.
-"""
-from cpm_examples import main
+#### Step 2. Choose the outcome and predictors
 
-if __name__ == "__main__":
-    main("b04")
+```python
+# Use measured 2-hour glucose in mmol/L as the continuous outcome.
+outcome = "ogtt_2h"
+# Use three measurements available at booking as predictors.
+predictors = ["age", "bmi", "fpg_booking"]
+
+# Keep rows with the outcome, all three inputs and a known booking year.
+df = df.dropna(subset=[outcome, *predictors, "booking_year"]).copy()
+# Write the model formula as outcome ~ predictor + predictor + predictor.
+formula = f"{outcome} ~ {' + '.join(predictors)}"
+```
+
+#### Step 3. Fit the model in the earlier years
+
+```python
+# Import the formula interface for fitting regression models.
+import statsmodels.formula.api as smf
+# Select early bookings as the development data.
+train = df.loc[df["booking_year"] <= 2022].copy()
+# Reserve all 2023–2024 rows for evaluating the locked model.
+test = df.loc[df["booking_year"] >= 2023].copy()
+
+# Fit ordinary least squares using only the development data.
+model = smf.ols(formula, data=train).fit()
+```
+
+#### Step 4. Tune a lasso in the development data
+
+```python
+# Import the model and the tools for tuning and scaling.
+from sklearn.linear_model import Lasso
+# Cross-validation compares strengths of the lasso penalty.
+from sklearn.model_selection import GridSearchCV
+# A pipeline runs the same steps on every training fold.
+from sklearn.pipeline import make_pipeline
+# Scaling puts predictors on comparable scales within each fold.
+from sklearn.preprocessing import StandardScaler
+# Tell the pipeline to fit its own scaler before each lasso fit.
+pipeline = make_pipeline(StandardScaler(), Lasso(max_iter=5000))
+# Try four settings for the strength of regularisation.
+settings = {"lasso__alpha": [0.001, 0.01, 0.1, 1.0]}
+# Set up five-fold cross-validation within the development data.
+lasso = GridSearchCV(pipeline, settings, scoring="neg_mean_squared_error", cv=5)
+# Pick the penalty and refit on the complete development data.
+lasso.fit(train[predictors], train[outcome])
+# Inspect the chosen penalty setting.
+print(lasso.best_params_)
+```
+
+#### Step 5. Compare held-out RMSE
+
+```python
+# Import NumPy for numerical operations.
+import numpy as np
+# Get the ordinary regression model's predictions for the later rows.
+baseline = model.predict(test)
+# Apply the tuned lasso to those same predictor values.
+penalised = lasso.predict(test[predictors])
+# Read the matching observed outcomes.
+observed = test[outcome]
+# Summarise mean squared prediction error on the RMSE scale.
+print("Ordinary regression RMSE:", np.sqrt(np.mean((observed - baseline) ** 2)))
+# Calculate the same metric for the lasso. Smaller values indicate lower error.
+print("Lasso RMSE:", np.sqrt(np.mean((observed - penalised) ** 2)))
 ```
 
 ::::
 
-### Downloads
+**Run all steps.** [Stata walkthrough](../scripts/b04-continuous-alternatives-walkthrough.do) · [R walkthrough](../scripts/b04-continuous-alternatives-walkthrough.R) · [Python walkthrough](../scripts/b04-continuous-alternatives-walkthrough.py)
 
-- [Stata do-file](../scripts/b04-continuous-alternatives.do)
-- [R script](../scripts/b04-continuous-alternatives.R)
-- [Python script](../scripts/b04-continuous-alternatives.py)
-- [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+**Check your result.** RMSE is measured in mmol/L. Compare values for exactly the same set of later patients.
 
 ## What you should see
+
+The tables below report the full worked analysis and its sensitivity checks.
 
 | Method | Slope | R² | RMSE | MAE |
 | --- | ---: | ---: | ---: | ---: |
@@ -112,6 +272,19 @@ if __name__ == "__main__":
 
 [Download the full table](../outputs/ogtt_2h-method-comparison.csv). [Ridge tuning stability](../outputs/ogtt_2h-ridge-tuning-stability.csv). [Quantile](../outputs/ogtt_2h-quantile.csv).
 
+::: {#side-by-side-command-map .callout-note collapse="true"}
+## Reproduce the full results
+
+Run these commands from the course folder to regenerate the larger benchmark analysis. The full Stata workflow uses PyStata. R A8 and B4 use the shared comparison engine for the full analysis [@courseimplementation; @statapython].
+
+| Task | Stata | R | Python |
+|---|---|---|---|
+| Run the example for 2-hour glucose | `do scripts/b04-continuous-alternatives.do ogtt_2h` | `Rscript scripts/b04-continuous-alternatives.R ogtt_2h` | `python scripts/b04-continuous-alternatives.py --outcome ogtt_2h` |
+
+: Entry points for the same example [@sklearnmethods; @statah2o]
+
+[Full Stata script](../scripts/b04-continuous-alternatives.do) · [Full R script](../scripts/b04-continuous-alternatives.R) · [Full Python script](../scripts/b04-continuous-alternatives.py) · [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+:::
 
 ## Scenario switches
 
@@ -120,7 +293,7 @@ Compare the conditional mean and 90th quantile outputs with their own performanc
 ## Troubleshooting
 
 - If the analysis CSV cannot be found, reopen your terminal or statistical editor in the Quarto project directory [@cpmtutorial2026].
-- Check the software versions and package installation in [Set-up](../setup.qmd). For Stata’s bridge, use `python query` to confirm the course environment [@statapython; @cpmtutorial2026].
+- Check software versions and package installation in [Set-up](../setup.qmd). The full Stata replication uses PyStata. Use `python query` to check that environment [@statapython; @cpmtutorial2026].
 - If a fit reports separation or imputation failure, check the training sample, predictor coding and event counts before comparing results [@puhr2017; @vanbuuren2018].
 
 ## Write it up
@@ -135,10 +308,10 @@ Record the decisions and results from this step in the [reporting and appraisal 
 
 ## Further reading
 
-- [@vanderploeg2014]
-- [@martin2021]
-- [@koenker1978]
-- [@harrell2015]
+- [Modern modelling techniques are data hungry: a simulation study for predicting dichotomous endpoints](<https://doi.org/10.1186/1471-2288-14-137>) (2014) [@vanderploeg2014].
+- [Developing clinical prediction models when adhering to minimum sample size recommendations: the importance of quantifying bootstrap variability in tuning parameters and predictive performance](<https://doi.org/10.1177/09622802211046388>) (2021) [@martin2021].
+- [Regression quantiles](<https://doi.org/10.2307/1913643>) (1978) [@koenker1978].
+- [Regression Modeling Strategies](<https://doi.org/10.1007/978-3-319-19425-7>) (2015) [@harrell2015].
 
 ## Check your understanding
 

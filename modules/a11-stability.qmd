@@ -33,70 +33,239 @@ Show a central 95% range of refitted predictions for the worked example and expl
 Reporting stability only through the mean can conceal individuals whose predicted risks cross a decision threshold between refits [@rileycollins2023; @riley2020].
 :::
 
-## Side-by-side command map
-
-Run these commands from the directory containing `_quarto.yml`. Stata uses the configured course Python environment for the shared validation calculations. R uses native code for the benchmarks, resampling and updating, with the shared comparison engine in A8 and B4 [@courseimplementation; @statapython].
-
-| Task | Stata | R | Python |
-|---|---|---|---|
-| Run the example for GDM (common) | `do scripts/a11-stability.do gdm` | `Rscript scripts/a11-stability.R gdm` | `python scripts/a11-stability.py --outcome gdm` |
-
-: Entry points for the same example [@statapython; @rmanual; @pythondocs]
-
 ## Code
+
+Use the three-predictor GDM model to follow the same patient through 50 development-data refits. The spread describes instability of the estimated risk for these fixed measurements.
+
+Run from the folder that contains `_quarto.yml`. In R or Python, run the numbered blocks in order in the same session. In Stata, paste the blocks in order into one do-file and run it together.
 
 :::: {.panel-tabset group="language"}
 
 ### Stata
 
+#### Step 1. Load the teaching cohort
+
 ```stata
-* Stability and uncertainty
-* Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-* Run from the Quarto project folder. Stata 18/19 with course Python.
-* Timing: seconds for tables, several minutes for resampling or tuning.
-args outcome reps
-do "scripts/cpm-course.do" "a11" "`outcome'" "`reps'"
+* Save any dataset open in Stata before replacing it with the teaching cohort.
+import delimited using "data/cpm_pregnancy_cohort.csv", clear varnames(1) asdouble
+```
+
+#### Step 2. Choose the outcome and predictors
+
+```stata
+* Use GDM status as the outcome. A value of 1 is an event and 0 is no event.
+local outcome gdm
+* Save the names of three measurements available at booking.
+local predictors age bmi fpg_booking
+
+* Count missing values across the outcome, inputs and booking year.
+egen byte missing_count = rowmiss(`outcome' `predictors' booking_year)
+* Keep rows where the required values are all available.
+keep if missing_count == 0
+```
+
+#### Step 3. Fit the model in the earlier years
+
+```stata
+* Fit a logistic model to bookings up to 2022.
+logit `outcome' `predictors' if booking_year <= 2022
+```
+
+#### Step 4. Define one example patient
+
+```stata
+* Use age 34 years for the example patient.
+scalar patient_age = 34
+* Use BMI 32 kg/m^2.
+scalar patient_bmi = 32
+* Use booking fasting glucose 4.9 mmol/L.
+scalar patient_fpg = 4.9
+* Multiply each predictor by its fitted coefficient and add the intercept.
+scalar patient_lp = _b[_cons] + _b[age]*patient_age + _b[bmi]*patient_bmi + _b[fpg_booking]*patient_fpg
+* Convert log-odds to a percentage risk on the original fit.
+display "Original predicted risk (%): " 100 * invlogit(patient_lp)
+```
+
+#### Step 5. Refit on bootstrap samples and compare the patient's risks
+
+```stata
+* Keep only development rows before sampling with replacement.
+keep if booking_year <= 2022
+* Fix the random draws for reproducibility.
+set seed 2026
+* Allocate a matrix with 50 rows and one column for the results.
+matrix risk_draw = J(50, 1, .)
+* Run 50 resamples for the walkthrough.
+forvalues i = 1/50 {
+    * Save the original development data before drawing a sample.
+    preserve
+    * Sample the same number of rows with replacement.
+    quietly bsample
+    * Fit the same logistic model on the resampled patients.
+    quietly logit gdm age bmi fpg_booking
+    * Form new log-odds for the unchanged patient using this fit.
+    scalar draw_lp = _b[_cons] + _b[age]*patient_age + _b[bmi]*patient_bmi + _b[fpg_booking]*patient_fpg
+    * Save the predicted probability from this repeat.
+    matrix risk_draw[`i', 1] = invlogit(draw_lp)
+    * Restore all development rows before the next sample.
+    restore
+}
+* Put the saved predictions into a column to inspect their distribution.
+svmat double risk_draw
+* Report the central 95% range of the bootstrap predictions.
+centile risk_draw1, centile(2.5 97.5)
+* Mark predictions at or above the teaching threshold.
+generate byte above_threshold = risk_draw1 >= .10 if !missing(risk_draw1)
+* Read the proportion of refits making that decision.
+summarize above_threshold
 ```
 
 ### R
 
+#### Step 1. Load the teaching cohort
+
 ```r
-# Stability and uncertainty
-# Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-# R 4.5.0 for the core worked examples. Run from the Quarto project folder.
-# Timing: seconds for tables, several minutes for resampling or tuning.
-source("scripts/cpm-course.R")
-arguments <- commandArgs(trailingOnly = TRUE)
-outcome <- if (length(arguments) >= 1L) arguments[1] else NULL
-repetitions <- if (length(arguments) >= 2L) as.integer(arguments[2]) else 500L
-course_run("a11", outcome = outcome, reps = repetitions)
+# Store the CSV as a data frame called df. Each row is one pregnancy.
+df <- read.csv("data/cpm_pregnancy_cohort.csv")
+```
+
+#### Step 2. Choose the outcome and predictors
+
+```r
+# Use GDM status as the outcome. A value of 1 is an event and 0 is no event.
+outcome <- "gdm"
+# Use three measurements available at booking as predictors.
+predictors <- c("age", "bmi", "fpg_booking")
+
+# Identify the columns required for this complete-case example.
+needed <- c(outcome, predictors, "booking_year")
+# Keep only rows with complete values for those columns.
+df <- df[complete.cases(df[needed]), ]
+# Build the model formula from the outcome and predictor names.
+formula <- reformulate(predictors, response = outcome)
+```
+
+#### Step 3. Fit the model in the earlier years
+
+```r
+# Select early bookings as the development data.
+train <- df[df$booking_year <= 2022, ]
+# Fit a logistic model using only the development data.
+model <- glm(formula, data = train, family = binomial())
+```
+
+#### Step 4. Define one example patient
+
+```r
+# Create a table with one invented patient's booking measurements.
+patient <- data.frame(age = 34, bmi = 32, fpg_booking = 4.9)
+# Predict the patient's GDM probability using the original model.
+risk <- predict(model, newdata = patient, type = "response")
+# Convert the probability to a percentage for the reader.
+print(100 * risk)
+```
+
+#### Step 5. Refit on bootstrap samples and compare the patient's risks
+
+```r
+# Fix the random draws for reproducibility.
+set.seed(2026)
+# Reserve one cell per bootstrap prediction.
+risks <- numeric(50)
+# Run 50 resamples for the walkthrough.
+for (i in seq_along(risks)) {
+  # Sample the training rows with replacement.
+  index <- sample.int(nrow(train), replace = TRUE)
+  # Fit the same logistic model on the resampled patients.
+  refit <- glm(formula, data = train[index, ], family = binomial())
+  # Make a fresh prediction for the unchanged example patient.
+  risks[i] <- predict(refit, newdata = patient, type = "response")
+}
+# Report the central 95% range of the bootstrap predictions.
+print(quantile(risks, c(0.025, 0.975)))
+# Report how often the model crosses a teaching threshold of 10% risk.
+print(mean(risks >= 0.10))
 ```
 
 ### Python
 
+#### Step 1. Load the teaching cohort
+
 ```python
-"""Stability and uncertainty.
+# Load pandas so Python can work with a table of patient records.
+import pandas as pd
+# Store the CSV as a data frame called df. Each row is one pregnancy.
+df = pd.read_csv("data/cpm_pregnancy_cohort.csv")
+```
 
-Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-Python 3.12.16. Timing: seconds for tables, minutes for resampling or tuning.
-Run from the Quarto project folder.
-"""
-from cpm_examples import main
+#### Step 2. Choose the outcome and predictors
 
-if __name__ == "__main__":
-    main("a11")
+```python
+# Use GDM status as the outcome. A value of 1 is an event and 0 is no event.
+outcome = "gdm"
+# Use three measurements available at booking as predictors.
+predictors = ["age", "bmi", "fpg_booking"]
+
+# Keep rows with the outcome, all three inputs and a known booking year.
+df = df.dropna(subset=[outcome, *predictors, "booking_year"]).copy()
+# Write the model formula as outcome ~ predictor + predictor + predictor.
+formula = f"{outcome} ~ {' + '.join(predictors)}"
+```
+
+#### Step 3. Fit the model in the earlier years
+
+```python
+# Import the formula interface for fitting regression models.
+import statsmodels.formula.api as smf
+# Select early bookings as the development data.
+train = df.loc[df["booking_year"] <= 2022].copy()
+# Fit a logistic model using only the development data.
+model = smf.logit(formula, data=train).fit(disp=False)
+```
+
+#### Step 4. Define one example patient
+
+```python
+# Create a table with one invented patient's booking measurements.
+patient = pd.DataFrame({"age": [34], "bmi": [32], "fpg_booking": [4.9]})
+# Predict the patient's GDM probability using the original model.
+risk = model.predict(patient).iloc[0]
+# Convert the probability to a percentage for the reader.
+print(f"Original predicted risk: {100 * risk:.1f}%")
+```
+
+#### Step 5. Refit on bootstrap samples and compare the patient's risks
+
+```python
+# Import NumPy so we can describe the bootstrap distribution.
+import numpy as np
+# Keep a list of one prediction for each bootstrap refit.
+risks = []
+# Run 50 resamples for the walkthrough.
+for repeat in range(50):
+    # Sample the training rows with replacement and a reproducible seed.
+    sample = train.sample(n=len(train), replace=True, random_state=2026 + repeat)
+    # Fit the same logistic model on the resampled patients.
+    refit = smf.logit(formula, data=sample).fit(disp=False)
+    # Make a fresh prediction for the unchanged example patient.
+    risks.append(refit.predict(patient).iloc[0])
+# Convert the predictions to an array for the next two calculations.
+risks = np.array(risks)
+# Report the central 95% range of the bootstrap predictions.
+print("Bootstrap risk percentiles:", np.quantile(risks, [0.025, 0.975]))
+# Report how often the model crosses a teaching threshold of 10% risk.
+print("Fraction at or above 10%:", np.mean(risks >= 0.10))
 ```
 
 ::::
 
-### Downloads
+**Run all steps.** [Stata walkthrough](../scripts/a11-stability-walkthrough.do) · [R walkthrough](../scripts/a11-stability-walkthrough.R) · [Python walkthrough](../scripts/a11-stability-walkthrough.py)
 
-- [Stata do-file](../scripts/a11-stability.do)
-- [R script](../scripts/a11-stability.R)
-- [Python script](../scripts/a11-stability.py)
-- [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+**Check your result.** The reported range comes from applying different fitted models to identical inputs. For a patient with a risk close to the threshold, some refits may suggest a different decision.
 
 ## What you should see
+
+The tables below report the full worked analysis and its sensitivity checks.
 
 :::: {.panel-tabset group="outcome"}
 
@@ -132,6 +301,20 @@ if __name__ == "__main__":
 
 ::::
 
+::: {#side-by-side-command-map .callout-note collapse="true"}
+## Reproduce the full results
+
+Run these commands from the course folder to regenerate the larger benchmark analysis. The full Stata workflow uses PyStata. R A8 and B4 use the shared comparison engine for the full analysis [@courseimplementation; @statapython].
+
+| Task | Stata | R | Python |
+|---|---|---|---|
+| Run the example for GDM (common) | `do scripts/a11-stability.do gdm` | `Rscript scripts/a11-stability.R gdm` | `python scripts/a11-stability.py --outcome gdm` |
+
+: Entry points for the same example [@statapython; @rmanual; @pythondocs]
+
+[Full Stata script](../scripts/a11-stability.do) · [Full R script](../scripts/a11-stability.R) · [Full Python script](../scripts/a11-stability.py) · [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+:::
+
 ## Scenario switches
 
 See how the fraction of decisions changing varies with the threshold and the outcome. [@courseimplementation]
@@ -141,7 +324,7 @@ Use `preeclampsia` as the outcome argument in the Stata and R command map, or `-
 ## Troubleshooting
 
 - If the analysis CSV cannot be found, reopen your terminal or statistical editor in the Quarto project directory [@cpmtutorial2026].
-- Check the software versions and package installation in [Set-up](../setup.qmd). For Stata’s bridge, use `python query` to confirm the course environment [@statapython; @cpmtutorial2026].
+- Check software versions and package installation in [Set-up](../setup.qmd). The full Stata replication uses PyStata. Use `python query` to check that environment [@statapython; @cpmtutorial2026].
 - If a fit reports separation or imputation failure, check the training sample, predictor coding and event counts before comparing results [@puhr2017; @vanbuuren2018].
 
 ## Write it up
@@ -156,10 +339,10 @@ Record the decisions and results from this step in the [reporting and appraisal 
 
 ## Further reading
 
-- [@rileycollins2023]
-- [@riley2025bmj]
-- [@martin2021]
-- [@riley2020]
+- [Stability of clinical prediction models developed using statistical or machine learning methods](<https://doi.org/10.1002/bimj.202200302>) (2023) [@rileycollins2023].
+- [Uncertainty of risk estimates from clinical prediction models](<https://doi.org/10.1136/bmj-2024-080749>) (2025) [@riley2025bmj].
+- [Developing clinical prediction models when adhering to minimum sample size recommendations: the importance of quantifying bootstrap variability in tuning parameters and predictive performance](<https://doi.org/10.1177/09622802211046388>) (2021) [@martin2021].
+- [Calculating the sample size required for developing a clinical prediction model](<https://doi.org/10.1136/bmj.m441>) (2020) [@riley2020].
 
 ## Check your understanding
 

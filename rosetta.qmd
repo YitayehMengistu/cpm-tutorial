@@ -1,43 +1,43 @@
 ---
 title: "Stata, R and Python command comparison"
-description: "Entry points for the complete course"
+description: "Run the numbered walkthrough in your preferred software"
 ---
 
-Run commands from the project folder. The module pages explain the assumptions, show worked outputs and link the three scripts [@courseimplementation].
+Run commands from the project folder. Each script runs the same numbered examples shown in the lesson's Code tabs. To regenerate the full analyses, expand **Reproduce the full results** on the lesson page [@courseimplementation].
 
 ## Part A. Binary outcomes
 
 | Lesson | Stata | R | Python |
 |---|---|---|---|
-| A0. [Set-up](modules/a00-setup.qmd) | `do scripts/a00-setup.do` | `Rscript scripts/a00-setup.R` | `python scripts/a00-setup.py` |
-| [A03. Sample size](modules/a03-sample-size.qmd) | `do scripts/a03-sample-size.do` | `Rscript scripts/a03-sample-size.R` | `python scripts/a03-sample-size.py` |
-| [A04. Data preparation and exploration](modules/a04-data-exploration.qmd) | `do scripts/a04-data-exploration.do` | `Rscript scripts/a04-data-exploration.R` | `python scripts/a04-data-exploration.py` |
-| [A05. Missing data](modules/a05-missing-data.qmd) | `do scripts/a05-missing-data.do` | `Rscript scripts/a05-missing-data.R` | `python scripts/a05-missing-data.py` |
-| [A06. Predictors and functional form](modules/a06-predictors.qmd) | `do scripts/a06-predictors.do` | `Rscript scripts/a06-predictors.R` | `python scripts/a06-predictors.py` |
-| [A07. Logistic regression benchmark](modules/a07-logistic-benchmark.qmd) | `do scripts/a07-logistic-benchmark.do` | `Rscript scripts/a07-logistic-benchmark.R` | `python scripts/a07-logistic-benchmark.py` |
-| [A08. Alternative modelling methods](modules/a08-alternative-models.qmd) | `do scripts/a08-alternative-models.do` | `Rscript scripts/a08-alternative-models.R` | `python scripts/a08-alternative-models.py` |
-| [A09. Internal validation](modules/a09-internal-validation.qmd) | `do scripts/a09-internal-validation.do` | `Rscript scripts/a09-internal-validation.R` | `python scripts/a09-internal-validation.py` |
-| [A10. Performance assessment](modules/a10-performance.qmd) | `do scripts/a10-performance.do` | `Rscript scripts/a10-performance.R` | `python scripts/a10-performance.py` |
-| [A11. Stability and uncertainty](modules/a11-stability.qmd) | `do scripts/a11-stability.do` | `Rscript scripts/a11-stability.R` | `python scripts/a11-stability.py` |
-| [A12. Presenting the model](modules/a12-presenting-model.qmd) | `do scripts/a12-presenting-model.do` | `Rscript scripts/a12-presenting-model.R` | `python scripts/a12-presenting-model.py` |
-| [A13. External validation and updating](modules/a13-external-validation.qmd) | `do scripts/a13-external-validation.do` | `Rscript scripts/a13-external-validation.R` | `python scripts/a13-external-validation.py` |
+| A0. [Set-up](modules/a00-setup.qmd) | `do scripts/a00-setup-walkthrough.do` | `Rscript scripts/a00-setup-walkthrough.R` | `python scripts/a00-setup-walkthrough.py` |
+| [A03. Sample size](modules/a03-sample-size.qmd) | `do scripts/a03-sample-size-walkthrough.do` | `Rscript scripts/a03-sample-size-walkthrough.R` | `python scripts/a03-sample-size-walkthrough.py` |
+| [A04. Data preparation and exploration](modules/a04-data-exploration.qmd) | `do scripts/a04-data-exploration-walkthrough.do` | `Rscript scripts/a04-data-exploration-walkthrough.R` | `python scripts/a04-data-exploration-walkthrough.py` |
+| [A05. Missing data](modules/a05-missing-data.qmd) | `do scripts/a05-missing-data-walkthrough.do` | `Rscript scripts/a05-missing-data-walkthrough.R` | `python scripts/a05-missing-data-walkthrough.py` |
+| [A06. Predictors and functional form](modules/a06-predictors.qmd) | `do scripts/a06-predictors-walkthrough.do` | `Rscript scripts/a06-predictors-walkthrough.R` | `python scripts/a06-predictors-walkthrough.py` |
+| [A07. Logistic regression benchmark](modules/a07-logistic-benchmark.qmd) | `do scripts/a07-logistic-benchmark-walkthrough.do` | `Rscript scripts/a07-logistic-benchmark-walkthrough.R` | `python scripts/a07-logistic-benchmark-walkthrough.py` |
+| [A08. Alternative modelling methods](modules/a08-alternative-models.qmd) | `do scripts/a08-alternative-models-walkthrough.do` | `Rscript scripts/a08-alternative-models-walkthrough.R` | `python scripts/a08-alternative-models-walkthrough.py` |
+| [A09. Internal validation](modules/a09-internal-validation.qmd) | `do scripts/a09-internal-validation-walkthrough.do` | `Rscript scripts/a09-internal-validation-walkthrough.R` | `python scripts/a09-internal-validation-walkthrough.py` |
+| [A10. Performance assessment](modules/a10-performance.qmd) | `do scripts/a10-performance-walkthrough.do` | `Rscript scripts/a10-performance-walkthrough.R` | `python scripts/a10-performance-walkthrough.py` |
+| [A11. Stability and uncertainty](modules/a11-stability.qmd) | `do scripts/a11-stability-walkthrough.do` | `Rscript scripts/a11-stability-walkthrough.R` | `python scripts/a11-stability-walkthrough.py` |
+| [A12. Presenting the model](modules/a12-presenting-model.qmd) | `do scripts/a12-presenting-model-walkthrough.do` | `Rscript scripts/a12-presenting-model-walkthrough.R` | `python scripts/a12-presenting-model-walkthrough.py` |
+| [A13. External validation and updating](modules/a13-external-validation.qmd) | `do scripts/a13-external-validation-walkthrough.do` | `Rscript scripts/a13-external-validation-walkthrough.R` | `python scripts/a13-external-validation-walkthrough.py` |
 
-: Stand-alone scripts for the worked examples [@courseimplementation]
+: Scripts that run the numbered examples [@courseimplementation]
 
 
 ## Part B. Continuous outcome
 
 | Lesson | Stata | R | Python |
 |---|---|---|---|
-| [B01. Continuous outcomes and sample size](modules/b01-continuous-sample-size.qmd) | `do scripts/b01-continuous-sample-size.do` | `Rscript scripts/b01-continuous-sample-size.R` | `python scripts/b01-continuous-sample-size.py` |
-| [B02. Outcome distribution and preparation](modules/b02-continuous-distribution.qmd) | `do scripts/b02-continuous-distribution.do` | `Rscript scripts/b02-continuous-distribution.R` | `python scripts/b02-continuous-distribution.py` |
-| [B03. Linear regression benchmark](modules/b03-linear-benchmark.qmd) | `do scripts/b03-linear-benchmark.do` | `Rscript scripts/b03-linear-benchmark.R` | `python scripts/b03-linear-benchmark.py` |
-| [B04. Alternative methods for continuous outcomes](modules/b04-continuous-alternatives.qmd) | `do scripts/b04-continuous-alternatives.do` | `Rscript scripts/b04-continuous-alternatives.R` | `python scripts/b04-continuous-alternatives.py` |
-| [B05. Internal validation for continuous outcomes](modules/b05-continuous-internal-validation.qmd) | `do scripts/b05-continuous-internal-validation.do` | `Rscript scripts/b05-continuous-internal-validation.R` | `python scripts/b05-continuous-internal-validation.py` |
-| [B06. Continuous performance and decision curves](modules/b06-continuous-performance.qmd) | `do scripts/b06-continuous-performance.do` | `Rscript scripts/b06-continuous-performance.R` | `python scripts/b06-continuous-performance.py` |
-| [B07. External validation and updating for continuous outcomes](modules/b07-continuous-external-validation.qmd) | `do scripts/b07-continuous-external-validation.do` | `Rscript scripts/b07-continuous-external-validation.R` | `python scripts/b07-continuous-external-validation.py` |
+| [B01. Continuous outcomes and sample size](modules/b01-continuous-sample-size.qmd) | `do scripts/b01-continuous-sample-size-walkthrough.do` | `Rscript scripts/b01-continuous-sample-size-walkthrough.R` | `python scripts/b01-continuous-sample-size-walkthrough.py` |
+| [B02. Outcome distribution and preparation](modules/b02-continuous-distribution.qmd) | `do scripts/b02-continuous-distribution-walkthrough.do` | `Rscript scripts/b02-continuous-distribution-walkthrough.R` | `python scripts/b02-continuous-distribution-walkthrough.py` |
+| [B03. Linear regression benchmark](modules/b03-linear-benchmark.qmd) | `do scripts/b03-linear-benchmark-walkthrough.do` | `Rscript scripts/b03-linear-benchmark-walkthrough.R` | `python scripts/b03-linear-benchmark-walkthrough.py` |
+| [B04. Alternative methods for continuous outcomes](modules/b04-continuous-alternatives.qmd) | `do scripts/b04-continuous-alternatives-walkthrough.do` | `Rscript scripts/b04-continuous-alternatives-walkthrough.R` | `python scripts/b04-continuous-alternatives-walkthrough.py` |
+| [B05. Internal validation for continuous outcomes](modules/b05-continuous-internal-validation.qmd) | `do scripts/b05-continuous-internal-validation-walkthrough.do` | `Rscript scripts/b05-continuous-internal-validation-walkthrough.R` | `python scripts/b05-continuous-internal-validation-walkthrough.py` |
+| [B06. Continuous performance and decision curves](modules/b06-continuous-performance.qmd) | `do scripts/b06-continuous-performance-walkthrough.do` | `Rscript scripts/b06-continuous-performance-walkthrough.R` | `python scripts/b06-continuous-performance-walkthrough.py` |
+| [B07. External validation and updating for continuous outcomes](modules/b07-continuous-external-validation.qmd) | `do scripts/b07-continuous-external-validation-walkthrough.do` | `Rscript scripts/b07-continuous-external-validation-walkthrough.R` | `python scripts/b07-continuous-external-validation-walkthrough.py` |
 
-: Stand-alone scripts for the worked examples [@courseimplementation]
+: Scripts that run the numbered examples [@courseimplementation]
 
 ## References
 

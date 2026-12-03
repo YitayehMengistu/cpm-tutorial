@@ -33,70 +33,157 @@ Write down the limits you will use to flag implausible values. Preserve the orig
 Using Table 1 significance tests to select predictors can discard useful information. Keep the original ethnicity categories for subgroup evaluation if a clinically motivated estimation strategy pools some levels [@heinze2018; @collins2024].
 :::
 
-## Side-by-side command map
-
-Run these commands from the directory containing `_quarto.yml`. Stata uses the configured course Python environment for the shared validation calculations. R uses native code for the benchmarks, resampling and updating, with the shared comparison engine in A8 and B4 [@courseimplementation; @statapython].
-
-| Task | Stata | R | Python |
-|---|---|---|---|
-| Run the example for GDM (common) | `do scripts/a04-data-exploration.do gdm` | `Rscript scripts/a04-data-exploration.R gdm` | `python scripts/a04-data-exploration.py --outcome gdm` |
-
-: Entry points for the same example [@statapython; @rmanual; @pythondocs]
-
 ## Code
+
+Summarise missingness and distributions before fitting. Keeping the unfiltered cohort here makes missingness visible.
+
+Run from the folder that contains `_quarto.yml`. In R or Python, run the numbered blocks in order in the same session. In Stata, paste the blocks in order into one do-file and run it together.
 
 :::: {.panel-tabset group="language"}
 
 ### Stata
 
+#### Step 1. Load the teaching cohort
+
 ```stata
-* Data preparation and exploration
-* Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-* Run from the Quarto project folder. Stata 18/19 with course Python.
-* Timing: seconds for tables, several minutes for resampling or tuning.
-args outcome reps
-do "scripts/cpm-course.do" "a04" "`outcome'" "`reps'"
+* Save any dataset open in Stata before replacing it with the teaching cohort.
+import delimited using "data/cpm_pregnancy_cohort.csv", clear varnames(1) asdouble
+```
+
+#### Step 2. Choose the outcome and predictors
+
+```stata
+* Use GDM status as the outcome. A value of 1 is an event and 0 is no event.
+local outcome gdm
+* Save the names of three measurements available at booking.
+local predictors age bmi fpg_booking
+```
+
+#### Step 3. Check identifiers, ranges and missing values
+
+```stata
+* Verify that one identifier corresponds to one pregnancy.
+isid id
+* Show age, BMI and fasting glucose ranges, medians and quartiles.
+tabstat `predictors', statistics(n min p25 p50 p75 max)
+* Count missing predictors and outcomes before removing any rows.
+misstable summarize `outcome' `predictors'
+* Check that every recorded outcome is coded 0 or 1.
+assert inlist(`outcome', 0, 1) if !missing(`outcome')
+```
+
+#### Step 4. Compare the outcome across sites and years
+
+```stata
+* Count patients by hospital and outcome and show each hospital's proportions.
+tabulate site `outcome', row
+* Show how the GDM proportion changes by booking year.
+tabstat `outcome', by(booking_year) statistics(n sum mean)
+* Describe the predictors within each outcome group.
+tabstat `predictors', by(`outcome') statistics(p50)
 ```
 
 ### R
 
+#### Step 1. Load the teaching cohort
+
 ```r
-# Data preparation and exploration
-# Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-# R 4.5.0 for the core worked examples. Run from the Quarto project folder.
-# Timing: seconds for tables, several minutes for resampling or tuning.
-source("scripts/cpm-course.R")
-arguments <- commandArgs(trailingOnly = TRUE)
-outcome <- if (length(arguments) >= 1L) arguments[1] else NULL
-repetitions <- if (length(arguments) >= 2L) as.integer(arguments[2]) else 500L
-course_run("a04", outcome = outcome, reps = repetitions)
+# Store the CSV as a data frame called df. Each row is one pregnancy.
+df <- read.csv("data/cpm_pregnancy_cohort.csv")
+```
+
+#### Step 2. Choose the outcome and predictors
+
+```r
+# Use GDM status as the outcome. A value of 1 is an event and 0 is no event.
+outcome <- "gdm"
+# Use three measurements available at booking as predictors.
+predictors <- c("age", "bmi", "fpg_booking")
+```
+
+#### Step 3. Check identifiers, ranges and missing values
+
+```r
+# Verify that one identifier corresponds to one pregnancy.
+stopifnot(!anyDuplicated(df$id))
+# Show age, BMI and fasting glucose ranges, medians and quartiles.
+print(summary(df[predictors]))
+# Count missing predictors and outcomes before removing any rows.
+print(colSums(is.na(df[c(outcome, predictors)])))
+# Check that every recorded outcome is coded 0 or 1.
+stopifnot(all(na.omit(df[[outcome]]) %in% c(0, 1)))
+```
+
+#### Step 4. Compare the outcome across sites and years
+
+```r
+# Count patients in each outcome group within each hospital.
+by_site <- table(df$site, df[[outcome]])
+# Print the counts and the proportions within hospitals.
+print(by_site)
+# Divide each count by its site's total to obtain proportions.
+print(prop.table(by_site, margin = 1))
+# Show the GDM proportion by booking year.
+print(aggregate(df[[outcome]], list(year = df$booking_year), mean, na.rm = TRUE))
+# Describe the predictors within each observed outcome group.
+print(aggregate(df[predictors], list(event = df[[outcome]]), median, na.rm = TRUE))
 ```
 
 ### Python
 
+#### Step 1. Load the teaching cohort
+
 ```python
-"""Data preparation and exploration.
+# Load pandas so Python can work with a table of patient records.
+import pandas as pd
+# Store the CSV as a data frame called df. Each row is one pregnancy.
+df = pd.read_csv("data/cpm_pregnancy_cohort.csv")
+```
 
-Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-Python 3.12.16. Timing: seconds for tables, minutes for resampling or tuning.
-Run from the Quarto project folder.
-"""
-from cpm_examples import main
+#### Step 2. Choose the outcome and predictors
 
-if __name__ == "__main__":
-    main("a04")
+```python
+# Use GDM status as the outcome. A value of 1 is an event and 0 is no event.
+outcome = "gdm"
+# Use three measurements available at booking as predictors.
+predictors = ["age", "bmi", "fpg_booking"]
+```
+
+#### Step 3. Check identifiers, ranges and missing values
+
+```python
+# Verify that one identifier corresponds to one pregnancy.
+assert df["id"].is_unique
+# Show age, BMI and fasting glucose ranges, medians and quartiles.
+print(df[predictors].describe())
+# Count missing predictors and outcomes before removing any rows.
+print(df[[outcome, *predictors]].isna().sum())
+# Check that every recorded outcome is coded 0 or 1.
+assert df[outcome].dropna().isin([0, 1]).all()
+```
+
+#### Step 4. Compare the outcome across sites and years
+
+```python
+# Group by hospital and calculate the number and proportion of GDM events.
+by_site = df.groupby("site")[outcome].agg(n="count", events="sum", rate="mean")
+# Print the hospital-level outcome table.
+print(by_site)
+# Show how the GDM proportion changes by booking year.
+print(df.groupby("booking_year")[outcome].mean())
+# Describe the predictors within each observed outcome group.
+print(df.groupby(outcome)[predictors].median())
 ```
 
 ::::
 
-### Downloads
+**Run all steps.** [Stata walkthrough](../scripts/a04-data-exploration-walkthrough.do) · [R walkthrough](../scripts/a04-data-exploration-walkthrough.R) · [Python walkthrough](../scripts/a04-data-exploration-walkthrough.py)
 
-- [Stata do-file](../scripts/a04-data-exploration.do)
-- [R script](../scripts/a04-data-exploration.R)
-- [Python script](../scripts/a04-data-exploration.py)
-- [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+**Check your result.** Check that hospital counts add up to the cohort size, and note that the number observed for BMI or booking glucose can differ from the number of rows.
 
 ## What you should see
+
+The tables below report the full worked analysis and its sensitivity checks.
 
 :::: {.panel-tabset group="outcome"}
 
@@ -140,6 +227,20 @@ if __name__ == "__main__":
 
 ::::
 
+::: {#side-by-side-command-map .callout-note collapse="true"}
+## Reproduce the full results
+
+Run these commands from the course folder to regenerate the larger benchmark analysis. The full Stata workflow uses PyStata. R A8 and B4 use the shared comparison engine for the full analysis [@courseimplementation; @statapython].
+
+| Task | Stata | R | Python |
+|---|---|---|---|
+| Run the example for GDM (common) | `do scripts/a04-data-exploration.do gdm` | `Rscript scripts/a04-data-exploration.R gdm` | `python scripts/a04-data-exploration.py --outcome gdm` |
+
+: Entry points for the same example [@statapython; @rmanual; @pythondocs]
+
+[Full Stata script](../scripts/a04-data-exploration.do) · [Full R script](../scripts/a04-data-exploration.R) · [Full Python script](../scripts/a04-data-exploration.py) · [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+:::
+
 ## Scenario switches
 
 Compare event and record counts by year and hospital before considering model updates. [@courseimplementation]
@@ -149,7 +250,7 @@ Use `preeclampsia` as the outcome argument in the Stata and R command map, or `-
 ## Troubleshooting
 
 - If the analysis CSV cannot be found, reopen your terminal or statistical editor in the Quarto project directory [@cpmtutorial2026].
-- Check the software versions and package installation in [Set-up](../setup.qmd). For Stata’s bridge, use `python query` to confirm the course environment [@statapython; @cpmtutorial2026].
+- Check software versions and package installation in [Set-up](../setup.qmd). The full Stata replication uses PyStata. Use `python query` to check that environment [@statapython; @cpmtutorial2026].
 - If a fit reports separation or imputation failure, check the training sample, predictor coding and event counts before comparing results [@puhr2017; @vanbuuren2018].
 
 ## Write it up
@@ -164,10 +265,10 @@ Record the decisions and results from this step in the [reporting and appraisal 
 
 ## Further reading
 
-- [@cohortreadme2026]
-- [@efthimiou2024]
-- [@collins2024]
-- [@debray2023]
+- **Simulated pregnancy cohort: Data dictionary and methods** (2026) [@cohortreadme2026].
+- [Developing clinical prediction models: a step-by-step guide](<https://doi.org/10.1136/bmj-2023-078276>) (2024) [@efthimiou2024].
+- [TRIPOD+AI statement: updated guidance for reporting clinical prediction models that use regression or machine learning methods](<https://doi.org/10.1136/bmj-2023-078378>) (2024) [@collins2024].
+- [Transparent reporting of multivariable prediction models developed or validated using clustered data: TRIPOD-Cluster checklist](<https://doi.org/10.1136/bmj-2022-071018>) (2023) [@debray2023].
 
 ## Check your understanding
 

@@ -4,7 +4,15 @@ description: "Set up Stata, R, Python, Quarto and Git for the tutorial"
 engine: markdown
 ---
 
-Install Quarto and Git to build and publish the site. Install the statistical software for the language tabs you plan to run locally [@cpmtutorial2026; @quartogetstarted; @quartopages].
+For the numbered walkthroughs, install the software for the language you choose. Use the package commands below to add what the examples need. The Stata walkthroughs run in Stata. PyStata is used for the full benchmark replication [@cpmtutorial2026; @statapython].
+
+| Language | Packages for the walkthroughs |
+|---|---|
+| Stata 18 or 19 | Run `ssc install pmsampsize` for the sample-size lessons. The other walkthroughs use built-in commands [@statamanuals; @statapmsampsize]. |
+| R | Run `install.packages(c("pmsampsize", "mice", "glmnet"))` in the R Console [@rcran; @pmsampsizer]. |
+| Python 3.12 | Run `python -m pip install pandas numpy scipy statsmodels patsy matplotlib "scikit-learn>=1.8" pmsampsize` inside an activated Python environment [@pipdocs; @pmsampsizepy; @sklearnmethods]. |
+
+Install Quarto and Git if you also want to build or publish your own copy of the site [@quartogetstarted; @quartopages].
 
 ## Install the programs
 

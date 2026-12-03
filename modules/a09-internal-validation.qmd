@@ -37,70 +37,312 @@ Preprocessing or tuning on all rows before resampling lets the held-out data inf
 
 Use the optimism-corrected calibration slope to assess the potential value of uniform shrinkage. If you shrink the slopes, re-estimate the intercept on development data to restore average risk. The final shrunk pipeline needs its own evaluation [@steyerberg2001; @collins2024part1].
 
-## Side-by-side command map
-
-Run these commands from the directory containing `_quarto.yml`. Stata uses the configured course Python environment for the shared validation calculations. R uses native code for the benchmarks, resampling and updating, with the shared comparison engine in A8 and B4 [@courseimplementation; @statapython].
-
-| Task | Stata | R | Python |
-|---|---|---|---|
-| Run the example for GDM (common) | `do scripts/a09-internal-validation.do gdm` | `Rscript scripts/a09-internal-validation.R gdm` | `python scripts/a09-internal-validation.py --outcome gdm` |
-
-: Entry points for the same example [@statapython; @rmanual; @pythondocs]
-
 ## Code
+
+This walkthrough uses a three-predictor, complete-case model for GDM. To repeat it for pre-eclampsia, change the outcome to `preeclampsia` and replace `fpg_booking` with `sbp` in the predictor list. The full worked results below use the course benchmark with additional predictors. Run 50 bootstrap refits to see how optimism correction works, then repeat the exercise with 500 refits. The bootstrap stays within development. The hospital exercise demonstrates how to hold out a cluster.
+
+Run from the folder that contains `_quarto.yml`. In R or Python, run the numbered blocks in order in the same session. In Stata, paste the blocks in order into one do-file and run it together.
 
 :::: {.panel-tabset group="language"}
 
 ### Stata
 
+#### Step 1. Load the teaching cohort
+
 ```stata
-* Internal validation
-* Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-* Run from the Quarto project folder. Stata 18/19 with course Python.
-* Timing: seconds for tables, several minutes for resampling or tuning.
-args outcome reps
-do "scripts/cpm-course.do" "a09" "`outcome'" "`reps'"
+* Save any dataset open in Stata before replacing it with the teaching cohort.
+import delimited using "data/cpm_pregnancy_cohort.csv", clear varnames(1) asdouble
+```
+
+#### Step 2. Choose the outcome and predictors
+
+```stata
+* Use GDM status as the outcome. A value of 1 is an event and 0 is no event.
+local outcome gdm
+* Save the names of three measurements available at booking.
+local predictors age bmi fpg_booking
+
+* Count missing values across the outcome, inputs and booking year.
+egen byte missing_count = rowmiss(`outcome' `predictors' booking_year)
+* Keep rows where the required values are all available.
+keep if missing_count == 0
+```
+
+#### Step 3. Fit the model in the earlier years
+
+```stata
+* Fit a logistic model to bookings up to 2022.
+logit `outcome' `predictors' if booking_year <= 2022
+```
+
+#### Step 4. Measure apparent Brier score on the development rows
+
+```stata
+* Retain the original development data for the bootstrap exercise.
+keep if booking_year <= 2022
+* Apply the fitted model to the records it was trained on.
+quietly predict double train_prediction, pr
+* Square the apparent prediction errors.
+generate double apparent_loss = (`outcome' - train_prediction)^2
+* Read the average apparent squared error.
+quietly summarize apparent_loss, meanonly
+* Store apparent Brier score before later commands change the returned mean.
+scalar apparent = r(mean)
+```
+
+#### Step 5. Resample patients, refit and estimate optimism
+
+```stata
+* Fix the seed so the row draws are reproducible.
+set seed 2026
+* Start with 50 refits for a quick run. Change this to 500 for practice.
+local reps 50
+* Accumulate the error differences over repeats.
+scalar total_penalty = 0
+* Repeat the sample, refit and comparison the chosen number of times.
+forvalues i = 1/`reps' {
+    * Keep a copy of the original rows for this repeat.
+    preserve
+    * Draw development rows with replacement.
+    quietly bsample
+    * Fit logistic regression within this resample.
+    quietly logit `outcome' `predictors'
+    * Apply the refit to the bootstrap sample.
+    quietly predict double boot_prediction, pr
+    * Square the resample's prediction errors.
+    quietly generate double boot_loss = (`outcome' - boot_prediction)^2
+    * Read the average squared error within the resample.
+    quietly summarize boot_loss, meanonly
+    * Store the resample Brier score.
+    scalar boot_error = r(mean)
+    * Restore the original records and keep the fitted coefficients.
+    restore
+    * Apply the same fitted coefficients to the original rows.
+    quietly predict double original_prediction, pr
+    * Square the prediction errors on the original rows.
+    quietly generate double original_loss = (`outcome' - original_prediction)^2
+    * Read their average squared error.
+    quietly summarize original_loss, meanonly
+    * Add the increase in Brier score to the running total.
+    scalar total_penalty = total_penalty + r(mean) - boot_error
+    * Clear the temporary prediction columns before the next repeat.
+    drop original_prediction original_loss
+}
+* Add the average difference to the original apparent error.
+display "Apparent = " apparent "    Corrected = " apparent + total_penalty / `reps'
+```
+
+#### Step 6. Hold one hospital out of model fitting
+
+```stata
+* Encode the hospital labels as numbers for convenient filtering.
+egen site_number = group(site)
+* Fit across all development hospitals except number 1.
+logit `outcome' `predictors' if site_number != 1
+* Apply that model to the hospital left out of fitting.
+predict double site_prediction if site_number == 1, pr
+* Square that hospital's prediction errors.
+generate double site_loss = (`outcome' - site_prediction)^2 if site_number == 1
+* Read the average squared error at the held-out hospital.
+quietly summarize site_loss, meanonly
+* Report that hospital's Brier score.
+display r(mean)
 ```
 
 ### R
 
+#### Step 1. Load the teaching cohort
+
 ```r
-# Internal validation
-# Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-# R 4.5.0 for the core worked examples. Run from the Quarto project folder.
-# Timing: seconds for tables, several minutes for resampling or tuning.
-source("scripts/cpm-course.R")
-arguments <- commandArgs(trailingOnly = TRUE)
-outcome <- if (length(arguments) >= 1L) arguments[1] else NULL
-repetitions <- if (length(arguments) >= 2L) as.integer(arguments[2]) else 500L
-course_run("a09", outcome = outcome, reps = repetitions)
+# Store the CSV as a data frame called df. Each row is one pregnancy.
+df <- read.csv("data/cpm_pregnancy_cohort.csv")
+```
+
+#### Step 2. Choose the outcome and predictors
+
+```r
+# Use GDM status as the outcome. A value of 1 is an event and 0 is no event.
+outcome <- "gdm"
+# Use three measurements available at booking as predictors.
+predictors <- c("age", "bmi", "fpg_booking")
+
+# Identify the columns required for this complete-case example.
+needed <- c(outcome, predictors, "booking_year")
+# Keep only rows with complete values for those columns.
+df <- df[complete.cases(df[needed]), ]
+# Build the model formula from the outcome and predictor names.
+formula <- reformulate(predictors, response = outcome)
+```
+
+#### Step 3. Fit the model in the earlier years
+
+```r
+# Select early bookings as the development data.
+train <- df[df$booking_year <= 2022, ]
+# Fit a logistic model using only the development data.
+model <- glm(formula, data = train, family = binomial())
+```
+
+#### Step 4. Measure apparent Brier score on the development rows
+
+```r
+# Apply the fitted model to the records it was trained on.
+train_prediction <- predict(model, newdata = train, type = "response")
+# Calculate apparent Brier score. It can look optimistic because these are training rows.
+apparent <- mean((train[[outcome]] - train_prediction)^2)
+# Read the starting value before adjusting for overfitting.
+print(apparent)
+```
+
+#### Step 5. Resample patients, refit and estimate optimism
+
+```r
+# Fix the seed so the row draws are reproducible.
+set.seed(2026)
+# Start with 50 refits for a quick run. Increase this to 500 for practice.
+reps <- 50
+# Reserve space for the change in Brier score from each refit.
+penalties <- numeric(reps)
+# Repeat the sample, refit and comparison for each cell in the vector.
+for (i in seq_along(penalties)) {
+  # Draw development rows with replacement.
+  index <- sample.int(nrow(train), replace = TRUE)
+  # Use the drawn rows as this repeat's training data.
+  sample_rows <- train[index, ]
+  # Refit logistic regression on the sample.
+  refit <- glm(formula, data = sample_rows, family = binomial())
+  # Predict in the bootstrap sample used for this fit.
+  boot_prediction <- predict(refit, newdata = sample_rows, type = "response")
+  # Predict the original development rows with the same fit.
+  original_prediction <- predict(refit, newdata = train, type = "response")
+  # Calculate this fit's error on its bootstrap sample.
+  boot_error <- mean((sample_rows[[outcome]] - boot_prediction)^2)
+  # Calculate this fit's error on the original records.
+  original_error <- mean((train[[outcome]] - original_prediction)^2)
+  # Save the increase in error from this repeat.
+  penalties[i] <- original_error - boot_error
+}
+# Add the average increase to apparent error for optimism correction.
+corrected <- apparent + mean(penalties)
+# Compare the starting and corrected values.
+print(c(apparent = apparent, corrected = corrected))
+```
+
+#### Step 6. Hold one hospital out of model fitting
+
+```r
+# Choose the first available hospital label as a demonstration.
+site <- sort(unique(train$site))[1]
+# Keep that hospital's rows for evaluation.
+held_site <- train[train$site == site, ]
+# Keep all other hospitals for fitting.
+other_sites <- train[train$site != site, ]
+# Learn the model from those other hospitals.
+site_model <- glm(formula, data = other_sites, family = binomial())
+# Apply it to the hospital that was left out.
+site_prediction <- predict(site_model, newdata = held_site, type = "response")
+# Report that hospital's Brier score.
+print(mean((held_site[[outcome]] - site_prediction)^2))
 ```
 
 ### Python
 
+#### Step 1. Load the teaching cohort
+
 ```python
-"""Internal validation.
+# Load pandas so Python can work with a table of patient records.
+import pandas as pd
+# Store the CSV as a data frame called df. Each row is one pregnancy.
+df = pd.read_csv("data/cpm_pregnancy_cohort.csv")
+```
 
-Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-Python 3.12.16. Timing: seconds for tables, minutes for resampling or tuning.
-Run from the Quarto project folder.
-"""
-from cpm_examples import main
+#### Step 2. Choose the outcome and predictors
 
-if __name__ == "__main__":
-    main("a09")
+```python
+# Use GDM status as the outcome. A value of 1 is an event and 0 is no event.
+outcome = "gdm"
+# Use three measurements available at booking as predictors.
+predictors = ["age", "bmi", "fpg_booking"]
+
+# Keep rows with the outcome, all three inputs and a known booking year.
+df = df.dropna(subset=[outcome, *predictors, "booking_year"]).copy()
+# Write the model formula as outcome ~ predictor + predictor + predictor.
+formula = f"{outcome} ~ {' + '.join(predictors)}"
+```
+
+#### Step 3. Fit the model in the earlier years
+
+```python
+# Import the formula interface for fitting regression models.
+import statsmodels.formula.api as smf
+# Select early bookings as the development data.
+train = df.loc[df["booking_year"] <= 2022].copy()
+# Fit a logistic model using only the development data.
+model = smf.logit(formula, data=train).fit(disp=False)
+```
+
+#### Step 4. Measure apparent Brier score on the development rows
+
+```python
+# Import NumPy to average squared prediction errors.
+import numpy as np
+# Apply the fitted model to the records it was trained on.
+train_prediction = model.predict(train)
+# Calculate apparent Brier score. It can look optimistic because these are training rows.
+apparent = np.mean((train[outcome] - train_prediction) ** 2)
+# Read the starting value before adjusting for overfitting.
+print("Apparent Brier score:", apparent)
+```
+
+#### Step 5. Resample patients, refit and estimate optimism
+
+```python
+# Start with 50 refits for a quick run. Increase this to 500 for practice.
+reps = 50
+# Start with an empty list of differences in Brier score.
+penalties = []
+# Use a different reproducible seed each time.
+for repeat in range(reps):
+    # Draw the same number of records with replacement from development.
+    sample = train.sample(n=len(train), replace=True, random_state=2026 + repeat)
+    # Refit logistic regression on this bootstrap sample.
+    refit = smf.logit(formula, data=sample).fit(disp=False)
+    # Measure how well the refit predicts its own bootstrap sample.
+    boot_error = np.mean((sample[outcome] - refit.predict(sample)) ** 2)
+    # Measure the same refit on the original development records.
+    original_error = np.mean((train[outcome] - refit.predict(train)) ** 2)
+    # Record the increase in error when moving back to the original records.
+    penalties.append(original_error - boot_error)
+# Add the average increase to apparent error for optimism correction.
+corrected = apparent + np.mean(penalties)
+# Compare the starting and corrected values.
+print("Optimism-corrected Brier score:", corrected)
+```
+
+#### Step 6. Hold one hospital out of model fitting
+
+```python
+# Choose the first available hospital label as a demonstration.
+site = sorted(train["site"].unique())[0]
+# Keep that hospital's rows for evaluation.
+held_site = train.loc[train["site"] == site]
+# Keep all other hospitals for fitting.
+other_sites = train.loc[train["site"] != site]
+# Learn the model from those other hospitals.
+site_model = smf.logit(formula, data=other_sites).fit(disp=False)
+# Predict and measure Brier score at the hospital that was left out.
+print(site, np.mean((held_site[outcome] - site_model.predict(held_site)) ** 2))
 ```
 
 ::::
 
-### Downloads
+**Run all steps.** [Stata walkthrough](../scripts/a09-internal-validation-walkthrough.do) · [R walkthrough](../scripts/a09-internal-validation-walkthrough.R) · [Python walkthrough](../scripts/a09-internal-validation-walkthrough.py)
 
-- [Stata do-file](../scripts/a09-internal-validation.do)
-- [R script](../scripts/a09-internal-validation.R)
-- [Python script](../scripts/a09-internal-validation.py)
-- [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+**Check your result.** The apparent Brier score is measured on training rows. The correction adds the mean increase in error from the bootstrap. A single held-out hospital illustrates one fold of internal–external validation.
 
 ## What you should see
+
+The tables below report the full worked analysis and its sensitivity checks.
 
 :::: {.panel-tabset group="outcome"}
 
@@ -136,6 +378,20 @@ if __name__ == "__main__":
 
 ::::
 
+::: {#side-by-side-command-map .callout-note collapse="true"}
+## Reproduce the full results
+
+Run these commands from the course folder to regenerate the larger benchmark analysis. The full Stata workflow uses PyStata. R A8 and B4 use the shared comparison engine for the full analysis [@courseimplementation; @statapython].
+
+| Task | Stata | R | Python |
+|---|---|---|---|
+| Run the example for GDM (common) | `do scripts/a09-internal-validation.do gdm` | `Rscript scripts/a09-internal-validation.R gdm` | `python scripts/a09-internal-validation.py --outcome gdm` |
+
+: Entry points for the same example [@statapython; @rmanual; @pythondocs]
+
+[Full Stata script](../scripts/a09-internal-validation.do) · [Full R script](../scripts/a09-internal-validation.R) · [Full Python script](../scripts/a09-internal-validation.py) · [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+:::
+
 ## Scenario switches
 
 Compare the site-specific measures with the full-cohort optimism-corrected estimates. [@courseimplementation]
@@ -145,7 +401,7 @@ Use `preeclampsia` as the outcome argument in the Stata and R command map, or `-
 ## Troubleshooting
 
 - If the analysis CSV cannot be found, reopen your terminal or statistical editor in the Quarto project directory [@cpmtutorial2026].
-- Check the software versions and package installation in [Set-up](../setup.qmd). For Stata’s bridge, use `python query` to confirm the course environment [@statapython; @cpmtutorial2026].
+- Check software versions and package installation in [Set-up](../setup.qmd). The full Stata replication uses PyStata. Use `python query` to check that environment [@statapython; @cpmtutorial2026].
 - If a fit reports separation or imputation failure, check the training sample, predictor coding and event counts before comparing results [@puhr2017; @vanbuuren2018].
 
 ## Write it up
@@ -160,10 +416,10 @@ Record the decisions and results from this step in the [reporting and appraisal 
 
 ## Further reading
 
-- [@steyerberg2001]
-- [@steyerberg2016]
-- [@wahl2016]
-- [@martin2021]
+- [Internal validation of predictive models: efficiency of some procedures for logistic regression analysis](<https://doi.org/10.1016/S0895-4356(01)00341-9>) (2001) [@steyerberg2001].
+- [Prediction models need appropriate internal, internal-external, and external validation](<https://doi.org/10.1016/j.jclinepi.2015.04.005>) (2016) [@steyerberg2016].
+- [Assessment of predictive performance in incomplete data by combining internal validation and multiple imputation](<https://doi.org/10.1186/s12874-016-0239-7>) (2016) [@wahl2016].
+- [Developing clinical prediction models when adhering to minimum sample size recommendations: the importance of quantifying bootstrap variability in tuning parameters and predictive performance](<https://doi.org/10.1177/09622802211046388>) (2021) [@martin2021].
 
 ## Check your understanding
 

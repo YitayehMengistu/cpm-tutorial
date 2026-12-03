@@ -53,267 +53,144 @@ The first command displays your Quarto version. The second builds the web pages 
 
 The data folder contains the five supplied cohort files. The [teaching data page](../data.qmd) explains the columns, their meaning and the simulation [@cohortreadme2026].
 
-## Side-by-side command map
-
-| Task | Stata | R | Python |
-|---|---|---|---|
-| A0.1 Load the CSV | `import delimited` | `read.csv()` | `pd.read_csv()` |
-| A0.2 Count GDM events | `count if gdm == 1` | `sum(d$gdm)` | `d["gdm"].sum()` |
-| A0.3 Count missing values | `misstable summarize` | `colSums(is.na(d))` | `d.isna().sum()` |
-| A0.4 Record versions | `display c(stata_version)` | `sessionInfo()` | `sys.version` |
-
-: Commands for checking the same data [@stataimport; @statamanuals; @rreadtable; @rmanual; @pandas; @pythondocs]
-
 ## Code
 
-Open the downloaded file for your language and run it from `cpm-tutorial`. The scripts perform the same checks, save the outcome and variable tables to `outputs/` and write the software version to a session file [@cpmtutorial2026].
+Run a few checks as soon as you open the cohort. The four outcome columns have different definitions.
+
+Run from the folder that contains `_quarto.yml`. In R or Python, run the numbered blocks in order in the same session. In Stata, paste the blocks in order into one do-file and run it together.
 
 :::: {.panel-tabset group="language"}
 
 ### Stata
 
-Open Stata's Do-file Editor and choose `scripts/a00-setup.do`. In the Command window, enter `cd "path/to/cpm-tutorial"` with your own folder path. Click **Do** in the editor to run the file. Save any other work in Stata before importing this cohort [@statamanuals; @stataimport].
+#### Step 1. Load the teaching cohort
 
 ```stata
-* Load and check the simulated teaching cohort. Run from the project folder.
-* Input: data/cpm_pregnancy_cohort.csv.
-* Outputs: outputs/a00-outcomes-stata.csv, outputs/a00-variables-stata.csv,
-* and outputs/a00-session-stata.log.
-* Stata 18/19. Syntax checked against the Stata manuals, not executed.
-* Expected runtime: a few seconds. Save any dataset open in Stata first.
+* Save any dataset open in Stata before replacing it with the teaching cohort.
+import delimited using "data/cpm_pregnancy_cohort.csv", clear varnames(1) asdouble
+```
 
-* Step A0.1. Load the CSV and confirm one row per simulated person.
-version 18.0
-set more off
-local cohort_file "data/cpm_pregnancy_cohort.csv"
-capture confirm file "`cohort_file'"
-if _rc {
-    display as error "Change to cpm-tutorial, the folder containing _quarto.yml."
-    exit 601
-}
+#### Step 2. Check the rows and the identifier
 
-capture mkdir "outputs"
-capture log close a00
-log using "outputs/a00-session-stata.log", name(a00) text replace
-import delimited using "`cohort_file'", clear varnames(1) asdouble
+```stata
+* Display the number of pregnancies and variables.
+describe, short
+* Stop if ID contains duplicates or missing values.
 isid id
-assert _N == 10000
-quietly describe
-assert r(k) == 27
-local records = _N
-display "Step A0.1 finished. Loaded 10,000 rows and 27 columns."
+* Show five pregnancies with their hospital, year and GDM outcome.
+list id site booking_year gdm in 1/5
+```
 
-* Step A0.2. Count each outcome and use all records as the denominator.
-tempname outcome_handle
-tempfile outcome_table
-postfile `outcome_handle' str16 outcome long records long events double percent ///
-    using "`outcome_table'", replace
-foreach outcome in gdm preeclampsia gdm_adips2025 {
-    * This check also catches missing outcome values.
-    assert inlist(`outcome', 0, 1)
-    quietly count if `outcome' == 1
-    local events = r(N)
-    local percent = 100 * `events' / `records'
-    post `outcome_handle' ("`outcome'") (`records') (`events') (`percent')
+#### Step 3. Count outcomes and missing values
+
+```stata
+* Count events separately for each of the three binary outcomes.
+foreach y in gdm gdm_adips2025 preeclampsia {
+    * Display the number of ones in this outcome.
+    count if `y' == 1
 }
-postclose `outcome_handle'
+* Count missing BMI and booking fasting glucose values.
+misstable summarize bmi fpg_booking
+* Summarise 2-hour glucose in its original units.
+summarize ogtt_2h, detail
+```
 
-* Temporarily switch to the outcome table, then return to the loaded cohort.
-preserve
-use "`outcome_table'", clear
-assert events == 1658 if outcome == "gdm"
-assert events == 285 if outcome == "preeclampsia"
-assert events == 845 if outcome == "gdm_adips2025"
-format percent %6.2f
-list, noobs clean
-export delimited using "outputs/a00-outcomes-stata.csv", replace
-restore
-display "Step A0.2 finished."
+#### Step 4. Record the software version
 
-* Step A0.3. Classify columns by storage type and count empty values.
-tempname variable_handle
-tempfile variable_table
-postfile `variable_handle' str32 variable str7 kind long missing double percent_missing ///
-    using "`variable_table'", replace
-foreach variable of varlist _all {
-    * A successful numeric check means the column is stored as numbers.
-    capture confirm numeric variable `variable'
-    local kind = cond(_rc == 0, "numeric", "text")
-    quietly count if missing(`variable')
-    local missing = r(N)
-    local percent_missing = 100 * `missing' / `records'
-    post `variable_handle' ("`variable'") ("`kind'") (`missing') (`percent_missing')
-}
-postclose `variable_handle'
-
-preserve
-use "`variable_table'", clear
-format percent_missing %6.2f
-list, noobs clean
-export delimited using "outputs/a00-variables-stata.csv", replace
-restore
-display "Step A0.3 finished."
-
-* Step A0.4. Keep a record of the Stata version in the log.
+```stata
+* Print the Stata version and operating system for your analysis notes.
 display "Stata " c(stata_version) " on " c(os)
-display "Step A0.4 finished."
-log close a00
 ```
 
 ### R
 
-In RStudio or Positron, open `scripts/a00-setup.R` and set the working directory to `cpm-tutorial`. Check the folder with `getwd()`. Click **Source** in RStudio or enter `source("scripts/a00-setup.R")` in the R Console [@rgetwd; @rmanual; @rstudioide; @positronide].
+#### Step 1. Load the teaching cohort
 
 ```r
-# Load and check the simulated teaching cohort. Run from the project folder.
-# Input: data/cpm_pregnancy_cohort.csv.
-# Outputs: outputs/a00-outcomes-r.csv, outputs/a00-variables-r.csv,
-# and outputs/a00-session-r.txt.
-# Tested with base R 4.5.0. Expected runtime: a few seconds.
+# Store the CSV as a data frame called df. Each row is one pregnancy.
+df <- read.csv("data/cpm_pregnancy_cohort.csv")
+```
 
-# Step A0.1. Load the CSV and confirm that there is one row per simulated person.
-cohort_file <- "data/cpm_pregnancy_cohort.csv"
-if (!file.exists(cohort_file)) {
-  stop("Open R in cpm-tutorial, the folder containing _quarto.yml.")
-}
+#### Step 2. Check the rows and the identifier
 
-dir.create("outputs", showWarnings = FALSE)
-d <- read.csv(cohort_file, stringsAsFactors = FALSE)
-records <- nrow(d)
-columns <- ncol(d)
-if (records != 10000L || columns != 27L) {
-  stop("Expected 10,000 rows and 27 columns. Check the input CSV.")
-}
-if (anyNA(d$id) || anyDuplicated(d$id) > 0L) {
-  stop("Each row must have a different, non-missing id.")
-}
-cat(sprintf("Step A0.1 finished. Loaded %d rows and %d columns.\n", records, columns))
+```r
+# Print the number of pregnancies and variables.
+print(dim(df))
+# Stop if a patient ID appears more than once.
+stopifnot(!anyDuplicated(df$id))
+# Show five pregnancies with their hospital, year and GDM outcome.
+print(head(df[c("id", "site", "booking_year", "gdm")], 5))
+```
 
-# Step A0.2. Count each outcome and use all records as the denominator.
-expected <- c(gdm = 1658L, preeclampsia = 285L, gdm_adips2025 = 845L)
-events <- integer(length(expected))
-names(events) <- names(expected)
-for (outcome in names(expected)) {
-  # This check also catches missing outcome values.
-  if (any(!d[[outcome]] %in% c(0L, 1L))) {
-    stop(sprintf("%s must contain only 0 and 1.", outcome))
-  }
-  events[outcome] <- sum(d[[outcome]])
-  if (events[outcome] != expected[outcome]) {
-    stop(sprintf("%s: expected %d, found %d.", outcome, expected[outcome], events[outcome]))
-  }
-}
+#### Step 3. Count outcomes and missing values
 
-outcomes <- data.frame(
-  outcome = names(events),
-  records = records,
-  events = unname(events),
-  percent = 100 * unname(events) / records
-)
-write.csv(outcomes, "outputs/a00-outcomes-r.csv", row.names = FALSE)
-print(outcomes, row.names = FALSE)
-cat("Step A0.2 finished.\n")
+```r
+# Read the three binary outcome columns. Each event is coded 1.
+outcomes <- c("gdm", "gdm_adips2025", "preeclampsia")
+# Sum the ones in each column to count the events.
+print(colSums(df[outcomes], na.rm = TRUE))
+# Count missing BMI and booking fasting glucose values.
+print(colSums(is.na(df[c("bmi", "fpg_booking")])))
+# Summarise 2-hour glucose in its original units.
+print(summary(df$ogtt_2h))
+```
 
-# Step A0.3. Classify columns by storage type and count empty values.
-numeric_column <- vapply(d, is.numeric, logical(1))
-kind <- ifelse(numeric_column, "numeric", "text")
-missing <- colSums(is.na(d))
-variables <- data.frame(
-  variable = names(d),
-  kind = unname(kind),
-  missing = unname(missing),
-  percent_missing = 100 * unname(missing) / records
-)
-write.csv(variables, "outputs/a00-variables-r.csv", row.names = FALSE)
-print(variables, row.names = FALSE)
-cat("Step A0.3 finished.\n")
+#### Step 4. Record the software version
 
-# Step A0.4. Keep a record of the versions that produced the tables.
-versions <- capture.output(sessionInfo())
-writeLines(versions, "outputs/a00-session-r.txt")
-cat(versions, sep = "\n")
-cat("Step A0.4 finished.\n")
+```r
+# Print the R version and attached packages for your analysis notes.
+sessionInfo()
 ```
 
 ### Python
 
-In the terminal for `cpm-tutorial`, activate the Conda environment with `conda activate cpm`. Enter `python scripts/a00-setup.py` to run the entire file. In a Jupyter notebook opened from the project folder, use `%run scripts/a00-setup.py` [@condaenv; @pythondocs; @ipythonmagics].
+#### Step 1. Load the teaching cohort
 
 ```python
-"""Load and check the simulated teaching cohort. Run from the project folder.
-
-Input: data/cpm_pregnancy_cohort.csv.
-Outputs: outputs/a00-outcomes-python.csv, outputs/a00-variables-python.csv,
-and outputs/a00-session-python.txt.
-Tested with Python 3.12.16 and pandas 2.2.3. Expected runtime: a few seconds.
-"""
-
-from pathlib import Path
-import sys
-
+# Load pandas so Python can work with a table of patient records.
 import pandas as pd
+# Store the CSV as a data frame called df. Each row is one pregnancy.
+df = pd.read_csv("data/cpm_pregnancy_cohort.csv")
+```
 
+#### Step 2. Check the rows and the identifier
 
-# Step A0.1. Load the CSV and confirm that there is one row per simulated person.
-cohort_file = Path("data/cpm_pregnancy_cohort.csv")
-if not cohort_file.is_file():
-    raise FileNotFoundError(
-        "Open a terminal in cpm-tutorial, the folder containing _quarto.yml."
-    )
+```python
+# Print the number of pregnancies and variables.
+print(df.shape)
+# Stop if a patient ID appears more than once.
+assert df["id"].is_unique
+# Show five pregnancies with their hospital, year and GDM outcome.
+print(df[["id", "site", "booking_year", "gdm"]].head())
+```
 
-outputs = Path("outputs")
-outputs.mkdir(exist_ok=True)
-d = pd.read_csv(cohort_file)
-records, columns = d.shape
-if (records, columns) != (10_000, 27):
-    raise ValueError("Expected 10,000 rows and 27 columns. Check the input CSV.")
-if d["id"].isna().any() or not d["id"].is_unique:
-    raise ValueError("Each row must have a different, non-missing id.")
-print(f"Step A0.1 finished. Loaded {records:,} rows and {columns} columns.")
+#### Step 3. Count outcomes and missing values
 
-# Step A0.2. Count each outcome and use all records as the denominator.
-expected = {"gdm": 1658, "preeclampsia": 285, "gdm_adips2025": 845}
-outcome_rows = []
-for outcome, expected_events in expected.items():
-    # This check also catches missing outcome values.
-    if not d[outcome].isin([0, 1]).all():
-        raise ValueError(f"{outcome} must contain only 0 and 1.")
-    events = int(d[outcome].sum())
-    if events != expected_events:
-        raise ValueError(f"{outcome}: expected {expected_events}, found {events}.")
-    outcome_rows.append(
-        {"outcome": outcome, "records": records, "events": events,
-         "percent": 100 * events / records}
-    )
+```python
+# Read the three binary outcome columns. Each event is coded 1.
+outcomes = ["gdm", "gdm_adips2025", "preeclampsia"]
+# Sum the ones in each column to count the events.
+print(df[outcomes].sum())
+# Count missing BMI and booking fasting glucose values.
+print(df[["bmi", "fpg_booking"]].isna().sum())
+# Summarise 2-hour glucose in its original units.
+print(df["ogtt_2h"].describe())
+```
 
-outcomes = pd.DataFrame(outcome_rows)
-outcomes.to_csv(outputs / "a00-outcomes-python.csv", index=False)
-print(outcomes.to_string(index=False))
-print("Step A0.2 finished.")
+#### Step 4. Record the software version
 
-# Step A0.3. Classify columns by storage type and count empty values.
-variable_rows = []
-for variable in d.columns:
-    kind = "numeric" if pd.api.types.is_numeric_dtype(d[variable]) else "text"
-    missing = int(d[variable].isna().sum())
-    variable_rows.append(
-        {"variable": variable, "kind": kind, "missing": missing,
-         "percent_missing": 100 * missing / records}
-    )
-
-variables = pd.DataFrame(variable_rows)
-variables.to_csv(outputs / "a00-variables-python.csv", index=False)
-print(variables.to_string(index=False))
-print("Step A0.3 finished.")
-
-# Step A0.4. Keep a record of the versions that produced the tables.
-versions = f"Python {sys.version.split()[0]}\npandas {pd.__version__}\n"
-(outputs / "a00-session-python.txt").write_text(versions, encoding="utf-8")
-print(versions, end="")
-print("Step A0.4 finished.")
+```python
+# Import the module that describes the running Python interpreter.
+import sys
+# Record the Python and pandas versions for your analysis notes.
+print("Python", sys.version.split()[0], "pandas", pd.__version__)
 ```
 
 ::::
+
+**Run all steps.** [Stata walkthrough](../scripts/a00-setup-walkthrough.do) · [R walkthrough](../scripts/a00-setup-walkthrough.R) · [Python walkthrough](../scripts/a00-setup-walkthrough.py)
+
+**Check your result.** Look for 10,000 rows, 1,658 GDM events, 845 events under the alternative GDM definition, and 285 pre-eclampsia events.
 
 ## What you should see
 
@@ -416,9 +293,9 @@ Set author names in `CITATION.cff` before the first release. When archiving a re
 
 ## Downloads
 
-- [Stata do-file](../scripts/a00-setup.do)
-- [R script](../scripts/a00-setup.R)
-- [Python script](../scripts/a00-setup.py)
+- [Full Stata do-file](../scripts/a00-setup.do)
+- [Full R script](../scripts/a00-setup.R)
+- [Full Python script](../scripts/a00-setup.py)
 - [Outcome counts](../outputs/a00-outcomes-python.csv)
 - [Variable types and missing values](../outputs/a00-variables-python.csv)
 - [Analysis CSV and other cohort files](../data.qmd#files)

@@ -59,10 +59,10 @@ Record the decisions and results from this step in the [reporting and appraisal 
 
 ## Further reading
 
-- [@moons2014]
-- [@geersing2012]
-- [@collins2024part1]
-- [@moons2025]
+- [Critical appraisal and data extraction for systematic reviews of prediction modelling studies: The CHARMS checklist](<https://doi.org/10.1371/journal.pmed.1001744>) (2014) [@moons2014].
+- [Search filters for finding prognostic and diagnostic prediction studies in Medline](<https://doi.org/10.1371/journal.pone.0032844>) (2012) [@geersing2012].
+- [Evaluation of clinical prediction models (part 1): from development to external validation](<https://doi.org/10.1136/bmj-2023-074819>) (2024) [@collins2024part1].
+- [PROBAST+AI: an updated quality, risk of bias, and applicability assessment tool for prediction models using regression or artificial intelligence methods](<https://doi.org/10.1136/bmj-2024-082505>) (2025) [@moons2025].
 
 ## Check your understanding
 

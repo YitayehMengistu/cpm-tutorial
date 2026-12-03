@@ -45,9 +45,9 @@ Record the decisions and results from this step in the [reporting and appraisal 
 
 ## Further reading
 
-- [@kappen2018]
-- [@vasey2022]
-- [@binuya2022]
+- [Evaluating the impact of prediction models: lessons learned, challenges, and recommendations](<https://doi.org/10.1186/s41512-018-0033-6>) (2018) [@kappen2018].
+- [Reporting guideline for the early-stage clinical evaluation of decision support systems driven by artificial intelligence: DECIDE-AI](<https://doi.org/10.1136/bmj-2022-070904>) (2022) [@vasey2022].
+- [Methodological guidance for the evaluation and updating of clinical prediction models](<https://doi.org/10.1186/s12874-022-01801-8>) (2022) [@binuya2022].
 
 ## Check your understanding
 

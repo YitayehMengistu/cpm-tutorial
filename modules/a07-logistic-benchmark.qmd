@@ -33,70 +33,158 @@ Keep the apparent metrics as a reference for estimating optimism in A9 [@steyerb
 Interpreting a fitted logistic coefficient as a treatment effect confuses a prediction equation with a causal model [@vangeloven2020; @bonnett2019].
 :::
 
-## Side-by-side command map
-
-Run these commands from the directory containing `_quarto.yml`. Stata uses the configured course Python environment for the shared validation calculations. R uses native code for the benchmarks, resampling and updating, with the shared comparison engine in A8 and B4 [@courseimplementation; @statapython].
-
-| Task | Stata | R | Python |
-|---|---|---|---|
-| Run the example for GDM (common) | `do scripts/a07-logistic-benchmark.do gdm` | `Rscript scripts/a07-logistic-benchmark.R gdm` | `python scripts/a07-logistic-benchmark.py --outcome gdm` |
-
-: Entry points for the same example [@statapython; @rmanual; @pythondocs]
-
 ## Code
+
+This walkthrough uses a three-predictor, complete-case model for GDM. To repeat it for pre-eclampsia, change the outcome to `preeclampsia` and replace `fpg_booking` with `sbp` in the predictor list. The full worked results below use the course benchmark with additional predictors.
+
+Run from the folder that contains `_quarto.yml`. In R or Python, run the numbered blocks in order in the same session. In Stata, paste the blocks in order into one do-file and run it together.
 
 :::: {.panel-tabset group="language"}
 
 ### Stata
 
+#### Step 1. Load the teaching cohort
+
 ```stata
-* Logistic regression benchmark
-* Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-* Run from the Quarto project folder. Stata 18/19 with course Python.
-* Timing: seconds for tables, several minutes for resampling or tuning.
-args outcome reps
-do "scripts/cpm-course.do" "a07" "`outcome'" "`reps'"
+* Save any dataset open in Stata before replacing it with the teaching cohort.
+import delimited using "data/cpm_pregnancy_cohort.csv", clear varnames(1) asdouble
+```
+
+#### Step 2. Choose the outcome and predictors
+
+```stata
+* Use GDM status as the outcome. A value of 1 is an event and 0 is no event.
+local outcome gdm
+* Save the names of three measurements available at booking.
+local predictors age bmi fpg_booking
+
+* Count missing values across the outcome, inputs and booking year.
+egen byte missing_count = rowmiss(`outcome' `predictors' booking_year)
+* Keep rows where the required values are all available.
+keep if missing_count == 0
+```
+
+#### Step 3. Fit the model in the earlier years
+
+```stata
+* Fit a logistic model to bookings up to 2022.
+logit `outcome' `predictors' if booking_year <= 2022
+```
+
+#### Step 4. Predict risk for the later years
+
+```stata
+* Use pr to request probabilities for the held-out 2023–2024 patients.
+predict double risk if booking_year >= 2023, pr
+* Retain the held-out rows for the display.
+keep if booking_year >= 2023
+* Display five IDs with observed outcomes and predicted risks.
+list id `outcome' risk in 1/5
 ```
 
 ### R
 
+#### Step 1. Load the teaching cohort
+
 ```r
-# Logistic regression benchmark
-# Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-# R 4.5.0 for the core worked examples. Run from the Quarto project folder.
-# Timing: seconds for tables, several minutes for resampling or tuning.
-source("scripts/cpm-course.R")
-arguments <- commandArgs(trailingOnly = TRUE)
-outcome <- if (length(arguments) >= 1L) arguments[1] else NULL
-repetitions <- if (length(arguments) >= 2L) as.integer(arguments[2]) else 500L
-course_run("a07", outcome = outcome, reps = repetitions)
+# Store the CSV as a data frame called df. Each row is one pregnancy.
+df <- read.csv("data/cpm_pregnancy_cohort.csv")
+```
+
+#### Step 2. Choose the outcome and predictors
+
+```r
+# Use GDM status as the outcome. A value of 1 is an event and 0 is no event.
+outcome <- "gdm"
+# Use three measurements available at booking as predictors.
+predictors <- c("age", "bmi", "fpg_booking")
+
+# Identify the columns required for this complete-case example.
+needed <- c(outcome, predictors, "booking_year")
+# Keep only rows with complete values for those columns.
+df <- df[complete.cases(df[needed]), ]
+# Build the model formula from the outcome and predictor names.
+formula <- reformulate(predictors, response = outcome)
+```
+
+#### Step 3. Fit the model in the earlier years
+
+```r
+# Select early bookings as the development data.
+train <- df[df$booking_year <= 2022, ]
+# Reserve all 2023–2024 rows for evaluating the locked model.
+test <- df[df$booking_year >= 2023, ]
+
+# Fit a logistic model using only the development data.
+model <- glm(formula, data = train, family = binomial())
+```
+
+#### Step 4. Predict risk for the later years
+
+```r
+# Use type = "response" to get probabilities from the earlier model.
+test$risk <- predict(model, newdata = test, type = "response")
+# Display five IDs with observed outcomes and predicted risks.
+print(head(test[c("id", outcome, "risk")], 5))
 ```
 
 ### Python
 
+#### Step 1. Load the teaching cohort
+
 ```python
-"""Logistic regression benchmark.
+# Load pandas so Python can work with a table of patient records.
+import pandas as pd
+# Store the CSV as a data frame called df. Each row is one pregnancy.
+df = pd.read_csv("data/cpm_pregnancy_cohort.csv")
+```
 
-Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-Python 3.12.16. Timing: seconds for tables, minutes for resampling or tuning.
-Run from the Quarto project folder.
-"""
-from cpm_examples import main
+#### Step 2. Choose the outcome and predictors
 
-if __name__ == "__main__":
-    main("a07")
+```python
+# Use GDM status as the outcome. A value of 1 is an event and 0 is no event.
+outcome = "gdm"
+# Use three measurements available at booking as predictors.
+predictors = ["age", "bmi", "fpg_booking"]
+
+# Keep rows with the outcome, all three inputs and a known booking year.
+df = df.dropna(subset=[outcome, *predictors, "booking_year"]).copy()
+# Write the model formula as outcome ~ predictor + predictor + predictor.
+formula = f"{outcome} ~ {' + '.join(predictors)}"
+```
+
+#### Step 3. Fit the model in the earlier years
+
+```python
+# Import the formula interface for fitting regression models.
+import statsmodels.formula.api as smf
+# Select early bookings as the development data.
+train = df.loc[df["booking_year"] <= 2022].copy()
+# Reserve all 2023–2024 rows for evaluating the locked model.
+test = df.loc[df["booking_year"] >= 2023].copy()
+
+# Fit a logistic model using only the development data.
+model = smf.logit(formula, data=train).fit(disp=False)
+```
+
+#### Step 4. Predict risk for the later years
+
+```python
+# Apply the fitted coefficients to the held-out rows to get GDM probabilities.
+test["risk"] = model.predict(test)
+# Display five IDs with observed outcomes and predicted risks.
+print(test[["id", outcome, "risk"]].head())
 ```
 
 ::::
 
-### Downloads
+**Run all steps.** [Stata walkthrough](../scripts/a07-logistic-benchmark-walkthrough.do) · [R walkthrough](../scripts/a07-logistic-benchmark-walkthrough.R) · [Python walkthrough](../scripts/a07-logistic-benchmark-walkthrough.py)
 
-- [Stata do-file](../scripts/a07-logistic-benchmark.do)
-- [R script](../scripts/a07-logistic-benchmark.R)
-- [Python script](../scripts/a07-logistic-benchmark.py)
-- [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+**Check your result.** Each displayed risk is between 0 and 1. A predicted probability of 0.15 corresponds to a 15% model-estimated risk.
 
 ## What you should see
+
+The tables below report the full worked analysis and its sensitivity checks.
 
 :::: {.panel-tabset group="outcome"}
 
@@ -124,6 +212,20 @@ if __name__ == "__main__":
 
 ::::
 
+::: {#side-by-side-command-map .callout-note collapse="true"}
+## Reproduce the full results
+
+Run these commands from the course folder to regenerate the larger benchmark analysis. The full Stata workflow uses PyStata. R A8 and B4 use the shared comparison engine for the full analysis [@courseimplementation; @statapython].
+
+| Task | Stata | R | Python |
+|---|---|---|---|
+| Run the example for GDM (common) | `do scripts/a07-logistic-benchmark.do gdm` | `Rscript scripts/a07-logistic-benchmark.R gdm` | `python scripts/a07-logistic-benchmark.py --outcome gdm` |
+
+: Entry points for the same example [@statapython; @rmanual; @pythondocs]
+
+[Full Stata script](../scripts/a07-logistic-benchmark.do) · [Full R script](../scripts/a07-logistic-benchmark.R) · [Full Python script](../scripts/a07-logistic-benchmark.py) · [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+:::
+
 ## Scenario switches
 
 Compare the ordinary regression with the pooled development-only sensitivity analysis. [@courseimplementation]
@@ -133,7 +235,7 @@ Use `preeclampsia` as the outcome argument in the Stata and R command map, or `-
 ## Troubleshooting
 
 - If the analysis CSV cannot be found, reopen your terminal or statistical editor in the Quarto project directory [@cpmtutorial2026].
-- Check the software versions and package installation in [Set-up](../setup.qmd). For Stata’s bridge, use `python query` to confirm the course environment [@statapython; @cpmtutorial2026].
+- Check software versions and package installation in [Set-up](../setup.qmd). The full Stata replication uses PyStata. Use `python query` to check that environment [@statapython; @cpmtutorial2026].
 - If a fit reports separation or imputation failure, check the training sample, predictor coding and event counts before comparing results [@puhr2017; @vanbuuren2018].
 
 ## Write it up
@@ -148,10 +250,10 @@ Record the decisions and results from this step in the [reporting and appraisal 
 
 ## Further reading
 
-- [@efthimiou2024]
-- [@bonnett2019]
-- [@hoogland2020]
-- [@puhr2017]
+- [Developing clinical prediction models: a step-by-step guide](<https://doi.org/10.1136/bmj-2023-078276>) (2024) [@efthimiou2024].
+- [Guide to presenting clinical prediction models for use in clinical settings](<https://doi.org/10.1136/bmj.l737>) (2019) [@bonnett2019].
+- [Handling missing predictor values when validating and applying a prediction model to new patients](<https://doi.org/10.1002/sim.8682>) (2020) [@hoogland2020].
+- [Firth’s logistic regression with rare events: accurate effect estimates and predictions](<https://doi.org/10.1002/sim.7273>) (2017) [@puhr2017].
 
 ## Check your understanding
 

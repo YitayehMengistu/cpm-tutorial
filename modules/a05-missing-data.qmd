@@ -37,70 +37,256 @@ Using future outcomes to impute missing predictors during validation gives the w
 
 Pool the M coefficients by taking their mean. Add the average within-imputation variance to (1 + 1/M) times the between-imputation variance. The walkthrough uses normal-approximation intervals. Use small-sample degrees of freedom for an applied MI analysis when needed [@vanbuuren2018]. If the production procedure includes imputation, each bootstrap refit redoes that procedure using the resample [@wahl2016].
 
-## Side-by-side command map
-
-Run these commands from the directory containing `_quarto.yml`. Stata uses the configured course Python environment for the shared validation calculations. R uses native code for the benchmarks, resampling and updating, with the shared comparison engine in A8 and B4 [@courseimplementation; @statapython].
-
-| Task | Stata | R | Python |
-|---|---|---|---|
-| Run the example for GDM (common) | `do scripts/a05-missing-data.do gdm` | `Rscript scripts/a05-missing-data.R gdm` | `python scripts/a05-missing-data.py --outcome gdm` |
-
-: Entry points for the same example [@mice; @statsmodelsmice]
-
 ## Code
+
+Learn where an imputation rule is fitted and where it is applied. First use a simple training-median rule to make predictions. Then examine development-only multiple imputation of BMI.
+
+Run from the folder that contains `_quarto.yml`. In R or Python, run the numbered blocks in order in the same session. In Stata, paste the blocks in order into one do-file and run it together.
 
 :::: {.panel-tabset group="language"}
 
 ### Stata
 
+#### Step 1. Load the teaching cohort
+
 ```stata
-* Missing data
-* Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-* Run from the Quarto project folder. Stata 18/19 with course Python.
-* Timing: seconds for tables, several minutes for resampling or tuning.
-args outcome reps
-do "scripts/cpm-course.do" "a05" "`outcome'" "`reps'"
+* Save any dataset open in Stata before replacing it with the teaching cohort.
+import delimited using "data/cpm_pregnancy_cohort.csv", clear varnames(1) asdouble
+```
+
+#### Step 2. Choose the outcome and predictors
+
+```stata
+* Use GDM status as the outcome. A value of 1 is an event and 0 is no event.
+local outcome gdm
+* Save the names of three measurements available at booking.
+local predictors age bmi fpg_booking
+```
+
+#### Step 3. Calculate replacements using the development years
+
+```stata
+* Retain records with an observed outcome, age and booking year.
+drop if missing(`outcome', age, booking_year)
+* Inspect training missingness before filling values.
+misstable summarize bmi fpg_booking if booking_year <= 2022
+* Calculate the BMI median in the development years.
+quietly summarize bmi if booking_year <= 2022, detail
+* Save the median before the next command changes Stata's returned results.
+scalar bmi_median = r(p50)
+* Calculate and save the fasting glucose median from the same years.
+quietly summarize fpg_booking if booking_year <= 2022, detail
+* Keep the training glucose median for applying to all records.
+scalar fpg_median = r(p50)
+```
+
+#### Step 4. Fill the gaps and predict with the same rule
+
+```stata
+* Use the saved training BMI median wherever this measurement is absent.
+replace bmi = bmi_median if missing(bmi)
+* Use the saved training glucose median wherever this measurement is absent.
+replace fpg_booking = fpg_median if missing(fpg_booking)
+* Ensure both inputs are now available for held-out rows.
+assert !missing(bmi, fpg_booking) if booking_year >= 2023
+* Fit logistic regression using the imputed development rows.
+logit `outcome' `predictors' if booking_year <= 2022
+* Predict the held-out probability of GDM for each record.
+predict double risk if booking_year >= 2023, pr
+* Retain the held-out rows for the display.
+keep if booking_year >= 2023
+* Inspect five individual predictions.
+list id `outcome' risk in 1/5
+```
+
+#### Step 5. Try multiple imputation of BMI during development
+
+```stata
+* Reload the unfilled data for a separate development-only exercise.
+import delimited using "data/cpm_pregnancy_cohort.csv", clear varnames(1) asdouble
+* Keep earlier records that have the outcome, age and fasting glucose measured.
+keep if booking_year <= 2022 & !missing(gdm, age, fpg_booking)
+* Tell Stata to store the completed datasets in its multiple-imputation format.
+mi set mlong
+* Mark BMI as the only measurement to impute in this exercise.
+mi register imputed bmi
+* Mark the complete predictors and the observed outcome as regular columns.
+mi register regular gdm age fpg_booking
+* Create five completed datasets by drawing from five similar observed BMI donors.
+mi impute pmm bmi = age fpg_booking gdm, knn(5) add(5) rseed(2026)
+* Fit the same logistic model in each dataset and pool the results.
+mi estimate: logit gdm age bmi fpg_booking
 ```
 
 ### R
 
+#### Step 1. Load the teaching cohort
+
 ```r
-# Missing data
-# Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-# R 4.5.0 for the core worked examples. Run from the Quarto project folder.
-# Timing: seconds for tables, several minutes for resampling or tuning.
-source("scripts/cpm-course.R")
-arguments <- commandArgs(trailingOnly = TRUE)
-outcome <- if (length(arguments) >= 1L) arguments[1] else NULL
-repetitions <- if (length(arguments) >= 2L) as.integer(arguments[2]) else 500L
-course_run("a05", outcome = outcome, reps = repetitions)
+# Store the CSV as a data frame called df. Each row is one pregnancy.
+df <- read.csv("data/cpm_pregnancy_cohort.csv")
+```
+
+#### Step 2. Choose the outcome and predictors
+
+```r
+# Use GDM status as the outcome. A value of 1 is an event and 0 is no event.
+outcome <- "gdm"
+# Use three measurements available at booking as predictors.
+predictors <- c("age", "bmi", "fpg_booking")
+```
+
+#### Step 3. Calculate replacements using the development years
+
+```r
+# Retain records with an observed outcome, age and booking year for this example.
+df <- df[complete.cases(df[c(outcome, "age", "booking_year")]), ]
+# Put the earlier years in the training data.
+train <- df[df$booking_year <= 2022, ]
+# Reserve later years for evaluation.
+test <- df[df$booking_year >= 2023, ]
+# Name the measurements whose gaps we will fill.
+to_fill <- c("bmi", "fpg_booking")
+# Count missing measurements in the training data.
+print(colSums(is.na(train[to_fill])))
+# Compute one replacement value per measurement using training rows only.
+medians <- vapply(train[to_fill], median, numeric(1), na.rm = TRUE)
+# View the two values that a future prediction could use.
+print(medians)
+```
+
+#### Step 4. Fill the gaps and predict with the same rule
+
+```r
+# Apply each training median to the corresponding column in both sets.
+for (column in to_fill) {
+  # Replace missing training measurements.
+  train[[column]][is.na(train[[column]])] <- medians[[column]]
+  # Replace missing held-out measurements with the same median.
+  test[[column]][is.na(test[[column]])] <- medians[[column]]
+}
+# Confirm the relevant columns are now complete in the held-out set.
+print(colSums(is.na(test[to_fill])))
+# Build the formula using booking predictors as inputs.
+formula <- reformulate(predictors, response = outcome)
+# Estimate coefficients using the imputed training rows.
+model <- glm(formula, data = train, family = binomial())
+# Predict the held-out probability of GDM for each record.
+test$risk <- predict(model, newdata = test, type = "response")
+# Inspect five individual predictions.
+print(head(test[c("id", outcome, "risk")], 5))
+```
+
+#### Step 5. Try multiple imputation of BMI during development
+
+```r
+# Start from unfilled training records and select the columns for this exercise.
+mi_train <- df[df$booking_year <= 2022, c(outcome, predictors)]
+# Require the outcome, age and fasting glucose to be observed.
+mi_train <- mi_train[complete.cases(mi_train[c(outcome, "age", "fpg_booking")]), ]
+# Tell mice to use predictive mean matching for BMI only.
+imputed <- mice::mice(mi_train, method = c("", "", "pmm", ""),
+                     m = 5, maxit = 5, seed = 2026, printFlag = FALSE)
+# Fit the logistic model in each of the five completed development datasets.
+fits <- with(imputed, glm(gdm ~ age + bmi + fpg_booking, family = binomial()))
+# Pool coefficients and their uncertainty across imputations.
+print(summary(mice::pool(fits)))
 ```
 
 ### Python
 
+#### Step 1. Load the teaching cohort
+
 ```python
-"""Missing data.
+# Load pandas so Python can work with a table of patient records.
+import pandas as pd
+# Store the CSV as a data frame called df. Each row is one pregnancy.
+df = pd.read_csv("data/cpm_pregnancy_cohort.csv")
+```
 
-Input: data/cpm_pregnancy_cohort.csv. Output: module tables in outputs/.
-Python 3.12.16. Timing: seconds for tables, minutes for resampling or tuning.
-Run from the Quarto project folder.
-"""
-from cpm_examples import main
+#### Step 2. Choose the outcome and predictors
 
-if __name__ == "__main__":
-    main("a05")
+```python
+# Use GDM status as the outcome. A value of 1 is an event and 0 is no event.
+outcome = "gdm"
+# Use three measurements available at booking as predictors.
+predictors = ["age", "bmi", "fpg_booking"]
+```
+
+#### Step 3. Calculate replacements using the development years
+
+```python
+# Retain records with an observed outcome, age and booking year for this example.
+df = df.dropna(subset=[outcome, "age", "booking_year"])
+# Put the earlier years in the training data.
+train = df.loc[df["booking_year"] <= 2022].copy()
+# Reserve later years for evaluation.
+test = df.loc[df["booking_year"] >= 2023].copy()
+# Name the measurements whose gaps we will fill.
+to_fill = ["bmi", "fpg_booking"]
+# Count missing measurements in the training data.
+print(train[to_fill].isna().sum())
+# Compute one replacement value per measurement using training rows only.
+medians = train[to_fill].median()
+# View the two values that a future prediction could use.
+print(medians)
+```
+
+#### Step 4. Fill the gaps and predict with the same rule
+
+```python
+# Import the formula interface for logistic regression.
+import statsmodels.formula.api as smf
+# Fill missing training measurements with their own training medians.
+train[to_fill] = train[to_fill].fillna(medians)
+# Apply the already calculated medians to the held-out rows.
+test[to_fill] = test[to_fill].fillna(medians)
+# Confirm the two relevant columns are now complete in the held-out set.
+print(test[to_fill].isna().sum())
+# Build the formula using booking predictors as inputs.
+formula = f"{outcome} ~ {' + '.join(predictors)}"
+# Estimate coefficients using the imputed training rows.
+model = smf.logit(formula, data=train).fit(disp=False)
+# Predict the held-out probability of GDM for each record.
+test["risk"] = model.predict(test)
+# Inspect five individual predictions.
+print(test[["id", outcome, "risk"]].head())
+```
+
+#### Step 5. Try multiple imputation of BMI during development
+
+```python
+# Import the chained-imputation tools and the binomial regression family.
+from statsmodels.imputation.mice import MICE, MICEData
+# Load the model class used by the imputation wrapper.
+import statsmodels.api as sm
+# Load NumPy to make the donor draws reproducible.
+import numpy as np
+# Set the seed before creating imputed datasets.
+np.random.seed(2026)
+# Start from unfilled training records. Here only BMI will be imputed.
+mi_train = df.loc[df["booking_year"] <= 2022, [outcome, *predictors]]
+# Select observed outcomes, age and fasting glucose as complete inputs to imputation.
+mi_train = mi_train.dropna(subset=[outcome, "age", "fpg_booking"])
+# Draw missing BMI values from five donors with similar predictions.
+imputed = MICEData(mi_train, k_pmm=5)
+# Fit the same logistic formula in each imputed development dataset.
+analysis = MICE(formula, sm.GLM, imputed, init_kwds={"family": sm.families.Binomial()})
+# Warm up the imputation chain, then fit and pool five completed analyses.
+pooled = analysis.fit(n_burnin=5, n_imputations=5)
+# Read pooled coefficients and their uncertainty on the log-odds scale.
+print(pooled.summary())
 ```
 
 ::::
 
-### Downloads
+**Run all steps.** [Stata walkthrough](../scripts/a05-missing-data-walkthrough.do) · [R walkthrough](../scripts/a05-missing-data-walkthrough.R) · [Python walkthrough](../scripts/a05-missing-data-walkthrough.py)
 
-- [Stata do-file](../scripts/a05-missing-data.do)
-- [R script](../scripts/a05-missing-data.R)
-- [Python script](../scripts/a05-missing-data.py)
-- [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+**Check your result.** The held-out missing counts are zero after the training-median step. The multiple-imputation step demonstrates pooling during development and assumes complete predictors when scoring new patients. R uses the mice package from Set-up.
 
 ## What you should see
+
+The tables below report the full worked analysis and its sensitivity checks.
 
 :::: {.panel-tabset group="outcome"}
 
@@ -135,6 +321,20 @@ if __name__ == "__main__":
 
 ::::
 
+::: {#side-by-side-command-map .callout-note collapse="true"}
+## Reproduce the full results
+
+Run these commands from the course folder to regenerate the larger benchmark analysis. The full Stata workflow uses PyStata. R A8 and B4 use the shared comparison engine for the full analysis [@courseimplementation; @statapython].
+
+| Task | Stata | R | Python |
+|---|---|---|---|
+| Run the example for GDM (common) | `do scripts/a05-missing-data.do gdm` | `Rscript scripts/a05-missing-data.R gdm` | `python scripts/a05-missing-data.py --outcome gdm` |
+
+: Entry points for the same example [@mice; @statsmodelsmice]
+
+[Full Stata script](../scripts/a05-missing-data.do) · [Full R script](../scripts/a05-missing-data.R) · [Full Python script](../scripts/a05-missing-data.py) · [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
+:::
+
 ## Scenario switches
 
 Compare the missingness of inputs in the default benchmark with the availability of HbA1c and PlGF. [@courseimplementation]
@@ -144,7 +344,7 @@ Use `preeclampsia` as the outcome argument in the Stata and R command map, or `-
 ## Troubleshooting
 
 - If the analysis CSV cannot be found, reopen your terminal or statistical editor in the Quarto project directory [@cpmtutorial2026].
-- Check the software versions and package installation in [Set-up](../setup.qmd). For Stata’s bridge, use `python query` to confirm the course environment [@statapython; @cpmtutorial2026].
+- Check software versions and package installation in [Set-up](../setup.qmd). The full Stata replication uses PyStata. Use `python query` to check that environment [@statapython; @cpmtutorial2026].
 - If a fit reports separation or imputation failure, check the training sample, predictor coding and event counts before comparing results [@puhr2017; @vanbuuren2018].
 
 ## Write it up
@@ -159,10 +359,10 @@ Record the decisions and results from this step in the [reporting and appraisal 
 
 ## Further reading
 
-- [@sisk2023]
-- [@hoogland2020]
-- [@wahl2016]
-- [@vanbuuren2018]
+- [Imputation and missing indicators for handling missing data in the development and deployment of clinical prediction models: a simulation study](<https://doi.org/10.1177/09622802231165001>) (2023) [@sisk2023].
+- [Handling missing predictor values when validating and applying a prediction model to new patients](<https://doi.org/10.1002/sim.8682>) (2020) [@hoogland2020].
+- [Assessment of predictive performance in incomplete data by combining internal validation and multiple imputation](<https://doi.org/10.1186/s12874-016-0239-7>) (2016) [@wahl2016].
+- [Flexible Imputation of Missing Data, 2nd edition](<https://stefvanbuuren.name/fimd/>) (2018) [@vanbuuren2018].
 
 ## Check your understanding
 

@@ -9,7 +9,7 @@ Start with [A0. Set-up](modules/a00-setup.qmd). Choose Stata, R or Python, follo
 
 The [teaching cohort](data.qmd) represents 10,000 fictional pregnancies across five hospitals [@cohortreadme2026]. Use the results for learning and software checks [@cohortreadme2026].
 
-Part A works through gestational diabetes and pre-eclampsia. Part B covers 2-hour glucose as a continuous outcome. Each analysis lesson includes language tabs and downloadable scripts, tables or figures [@cpmtutorial2026; @courseimplementation].
+Part A works through gestational diabetes and pre-eclampsia. Part B covers 2-hour glucose as a continuous outcome. Each analysis lesson shows numbered steps in Stata, R and Python, with a comment explaining every operation. Download the scripts and follow along using the teaching cohort [@cpmtutorial2026; @courseimplementation].
 
 ## Part A. Binary outcomes {#part-a-binary-outcomes}
 
