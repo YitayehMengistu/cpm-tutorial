@@ -30,7 +30,7 @@ Keep the apparent metrics as a reference for estimating optimism in A9 [@steyerb
 ::: {.callout-warning}
 ## Avoid
 
-Interpret coefficients as part of a prediction equation. Assess individual variables using their contribution to a prediction in context [@vangeloven2020; @bonnett2019].
+Interpreting a fitted logistic coefficient as a treatment effect confuses a prediction equation with a causal model [@vangeloven2020; @bonnett2019].
 :::
 
 ## Side-by-side command map

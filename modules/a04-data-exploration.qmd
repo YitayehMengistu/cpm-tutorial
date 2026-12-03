@@ -30,7 +30,7 @@ Write down the limits you will use to flag implausible values. Preserve the orig
 ::: {.callout-warning}
 ## Avoid
 
-Use Table 1 by outcome for description. Preserve ethnicity categories for subgroup evaluation even when an estimation strategy pools levels on clinical grounds [@heinze2018; @collins2024].
+Using Table 1 significance tests to select predictors can discard useful information. Keep the original ethnicity categories for subgroup evaluation if a clinically motivated estimation strategy pools some levels [@heinze2018; @collins2024].
 :::
 
 ## Side-by-side command map

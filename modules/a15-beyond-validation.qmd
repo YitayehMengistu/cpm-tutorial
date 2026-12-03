@@ -30,7 +30,7 @@ Assign ownership for measurement, review, escalation and monitoring. Track calib
 ::: {.callout-warning}
 ## Avoid
 
-Specify what would trigger an update, who approves it and how the updated tool will be tested before reuse [@binuya2022; @vasey2022].
+Updating a model without a trigger, an accountable owner or an evaluation of the revised version makes it hard to determine when it is ready for reuse [@binuya2022; @vasey2022].
 :::
 
 ## Write it up

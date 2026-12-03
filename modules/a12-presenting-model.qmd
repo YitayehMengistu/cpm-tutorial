@@ -30,7 +30,7 @@ Use a reproducible worked calculation to check a future calculator, nomogram or 
 ::: {.callout-warning}
 ## Avoid
 
-Treat any points score as a simplified model that needs its own calibration and utility check [@bonnett2019; @vancalster2025].
+Rounding coefficients into a points score can change calibration and decisions. Reassess the score’s calibration and net benefit in its own right [@bonnett2019; @vancalster2025].
 :::
 
 ## Worked patient

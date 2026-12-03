@@ -30,7 +30,7 @@ Compare instability of point predictions as in A11. Check coverage and the calib
 ::: {.callout-warning}
 ## Avoid
 
-Use the glucose limits here as examples of 2-hour exceedance. The GDM diagnosis also considers the fasting and 1-hour OGTT measures [@metzger2010; @sweeting2025].
+Equating 2-hour glucose exceedance with GDM diagnosis overlooks fasting and 1-hour OGTT measurements included in the diagnostic criteria [@metzger2010; @sweeting2025].
 :::
 
 ## Side-by-side command map

@@ -302,6 +302,22 @@ course_sample <- function(outcome) {
     }
   }
 }
+course_continuous_validation_size <- function(r2, outcome_sd, slope = 1,
+                                              r2_se = .0255, mean_error_se = .10 / 1.96,
+                                              slope_se = .051) {
+  # Equations 7, 10, 13 and 14 of Archer et al. (2021).
+  n_r2 <- ceiling(4 * r2 * (1 - r2)^2 / r2_se^2)
+  n_mean <- ceiling(outcome_sd^2 * (1 - r2) / mean_error_se^2)
+  n_slope <- ceiling(slope^2 * (1 - r2) / (slope_se^2 * r2) + 1)
+  df <- 2L
+  while (sqrt(max(qchisq(.975, df) / df, df / qchisq(.025, df))) > 1.10) {
+    df <- df + 1L
+  }
+  n_variance <- df + 2L
+  data.frame(n_r2 = n_r2, n_mean_error = n_mean, n_slope = n_slope,
+             n_residual_variance = n_variance,
+             minimum_n = pmax(n_r2, n_mean, n_slope, n_variance))
+}
 course_bridge <- function(module, outcome, reps) {
   python <- Sys.getenv("CPM_PYTHON", unset = "python")
   status <- system2(python, c("scripts/cpm_examples.py", module, "--outcome", outcome,
@@ -356,6 +372,15 @@ course_run <- function(module, outcome = NULL, reps = 500L, include_mi = TRUE) {
       print(c(risk = course_predict(m, woman), quantile(values, c(.025,.975))))
     }
     if (module %in% c("a13", "b07")) course_update(train, test, y)
+    if (module == "b07") {
+      settings <- data.frame(anticipated_r2 = c(.20, .30, .40, .30),
+                             anticipated_outcome_sd = c(1.45, 1.45, 1.45, 1.70),
+                             anticipated_slope = 1)
+      sizes <- with(settings, course_continuous_validation_size(
+        anticipated_r2, anticipated_outcome_sd, anticipated_slope
+      ))
+      course_save(paste0(y, "-validation-precision"), cbind(settings, sizes))
+    }
     if (module == "a13" && requireNamespace("pmvalsampsize", quietly = TRUE)) {
       course_external_size(train, y)
     }

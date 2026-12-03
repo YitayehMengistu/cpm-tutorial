@@ -230,29 +230,33 @@ def truth_and_marker(data, outcome):
         ])
 
 
+def continuous_validation_size(r2, outcome_sd, slope=1.0, *,
+                               r2_se=.0255, mean_error_se=.10 / 1.96, slope_se=.051,
+                               variance_margin=1.10):
+    """Apply equations 7, 10, 13 and 14 of Archer et al. (2021)."""
+    n_r2 = math.ceil(4 * r2 * (1 - r2) ** 2 / r2_se ** 2)
+    n_mean = math.ceil(outcome_sd ** 2 * (1 - r2) / mean_error_se ** 2)
+    n_slope = math.ceil(slope ** 2 * (1 - r2) / (slope_se ** 2 * r2) + 1)
+    # The calibration regression estimates an intercept and a slope.
+    df = 2
+    while np.sqrt(max(chi2.ppf(.975, df) / df, df / chi2.ppf(.025, df))) > variance_margin:
+        df += 1
+    n_variance = df + 2
+    return {
+        "n_r2": n_r2, "n_mean_error": n_mean, "n_slope": n_slope,
+        "n_residual_variance": n_variance,
+        "minimum_n": max(n_r2, n_mean, n_slope, n_variance),
+    }
+
+
 def validation_precision(outcome):
-    """Transparent planning approximations with the stated distributional assumptions."""
+    """Write sensitivity analyses for the precision assumptions."""
     if outcome == "ogtt_2h":
-        z = norm.ppf(.975)
-        rows = []
-        # Plan under normal residuals and a stated anticipated spread of predictions.
-        for sigma in (1.2, 1.45, 1.7):
-            mean_n = math.ceil((z * sigma / .10) ** 2)
-            slope_n = 2 + math.ceil((z * sigma / (.10 * .85)) ** 2)
-            correlation = np.sqrt(.30)
-            delta = min(np.arctanh(np.sqrt(.35)) - np.arctanh(correlation),
-                        np.arctanh(correlation) - np.arctanh(np.sqrt(.25)))
-            r2_n = 3 + math.ceil((z / delta) ** 2)
-            df = 2
-            while max(np.sqrt(df / chi2.ppf(.025, df)),
-                      np.sqrt(chi2.ppf(.975, df) / df)) > 1.10:
-                df += 1
-            sd_n = df + 2
-            rows.append({"anticipated_residual_sd": sigma, "anticipated_score_sd": .85,
-                         "anticipated_r2": .30, "n_mean_half_width_0_10": mean_n,
-                         "n_slope_half_width_0_10": slope_n, "n_r2_half_width_0_05": r2_n,
-                         "n_sd_multiplicative_error_1_10": sd_n,
-                         "largest_approximate_n": max(mean_n, slope_n, r2_n, sd_n)})
+        rows = [
+            {"anticipated_r2": r2, "anticipated_outcome_sd": outcome_sd, "anticipated_slope": 1.,
+             **continuous_validation_size(r2, outcome_sd)}
+            for r2, outcome_sd in ((.20, 1.45), (.30, 1.45), (.40, 1.45), (.30, 1.70))
+        ]
     else:
         prevalence = .166 if outcome == "gdm" else .029
         # Approximate variance of log(O/E) with fixed E and binomial outcomes.

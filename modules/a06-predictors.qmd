@@ -30,7 +30,7 @@ Fit the full prespecified set. Plot partial effects with other predictors held f
 ::: {.callout-warning}
 ## Avoid
 
-Treat noise variables as a teaching check on selection. If the parameter budget is tight, narrow the candidate set on clinical grounds or reduce dimensions without using the outcome. Repeat any selection inside the resampling loop [@heinze2018; @steyerberg2001].
+Screening predictors by univariable p-value can discard information that matters in the full model. Repeat any outcome-driven selection within each resample [@heinze2018; @steyerberg2001].
 :::
 
 ## Side-by-side command map

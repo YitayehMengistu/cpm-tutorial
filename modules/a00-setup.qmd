@@ -36,12 +36,12 @@ Keep the provided CSVs and the generator together with your scripts. Keep a reco
 ::: {.callout-warning}
 ## Avoid
 
-Reserve the truth file for comparison with predictions after model fitting. Use only information available at booking as inputs to a booking prediction [@cohortreadme2026; @moons2025].
+Using the simulator’s truth file or measurements taken after booking as inputs gives the model information unavailable at the booking visit [@cohortreadme2026; @moons2025].
 :::
 
 ## Preview the course site
 
-Unzip the starter folder and open a **terminal** in `cpm-tutorial`. A terminal is the window for running project commands such as `quarto preview`. Check that `_quarto.yml`, `index.qmd` and the `data` folder are at this level [@cpmtutorial2026; @quartowebsites].
+Download the [course repository](https://github.com/YitayehMengistu/cpm-tutorial) and open a **terminal** in `cpm-tutorial`. A terminal is the window for running project commands such as `quarto preview`. Check that `_quarto.yml`, `index.qmd` and the `data` folder are at this level [@cpmtutorial2026; @quartowebsites].
 
 ```bash
 quarto --version

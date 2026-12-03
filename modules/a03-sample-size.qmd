@@ -30,7 +30,7 @@ Pre-specify an input range. Retain the natural event prevalence and plan separat
 ::: {.callout-warning}
 ## Avoid
 
-Use the criteria directly. Flexible machine-learning models should also be examined with learning curves or simulation, since the regression calculation does not establish their adequacy [@vanderploeg2014; @pmsims].
+Applying a regression sample-size calculation to a flexible machine-learning model can underestimate the data it needs. Check the candidate method with a learning curve or simulation [@vanderploeg2014; @pmsims].
 :::
 
 ## Planning inputs

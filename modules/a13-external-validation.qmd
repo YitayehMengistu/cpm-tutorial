@@ -30,7 +30,7 @@ Evaluate the model under its original outcome definition. Then assess the altern
 ::: {.callout-warning}
 ## Avoid
 
-Keep 2024 for assessment of the locked and updated models. Define the update hierarchy before looking at the final evaluation [@su2018; @binuya2022].
+Choosing an update after inspecting the 2024 results compromises the independence of the final evaluation. Define the update hierarchy first [@su2018; @binuya2022].
 :::
 
 ## Side-by-side command map

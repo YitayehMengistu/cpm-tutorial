@@ -30,7 +30,7 @@ Distinguish clinically plausible extremes from transcription errors. State which
 ::: {.callout-warning}
 ## Avoid
 
-Keep the continuous outcome for modelling. Apply cut-offs to its estimated predictive distribution in B6 [@royston2006; @riley2025bmj].
+Dichotomising 2-hour glucose before modelling discards differences within the groups above and below the cut-off. Part B6 applies cut-offs to the predictive distribution [@royston2006; @riley2025bmj].
 :::
 
 ## Side-by-side command map

@@ -30,7 +30,7 @@ Show a central 95% range of refitted predictions for the worked example and expl
 ::: {.callout-warning}
 ## Avoid
 
-When risk crosses a decision threshold under plausible refits, revisit the evidence, model complexity and size of the development sample [@rileycollins2023; @riley2020].
+Reporting stability only through the mean can conceal individuals whose predicted risks cross a decision threshold between refits [@rileycollins2023; @riley2020].
 :::
 
 ## Side-by-side command map

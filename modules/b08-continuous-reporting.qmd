@@ -30,7 +30,7 @@ Include the observed-versus-predicted calibration plot, error estimates, subgrou
 ::: {.callout-warning}
 ## Avoid
 
-Specify whether the reported interval describes an average prediction or an individual future observation [@riley2025bmj].
+Reporting an interval without naming its target leaves readers unsure whether it describes uncertainty in the estimated mean or variation in a future observation [@riley2025bmj].
 :::
 
 ## Write it up

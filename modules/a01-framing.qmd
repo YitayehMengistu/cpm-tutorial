@@ -42,7 +42,7 @@ Describe the target population, when predictors are available and how the outcom
 ::: {.callout-warning}
 ## Avoid
 
-Use a diagnosis already established at booking to guide care directly [@vansmeden2021]. Assess the future outcome independently of the booking predictors and combine outcomes only if the components support the same clinical decision [@efthimiou2024; @moons2025]. Before modelling, confirm that the data capture the intended population, prediction time and outcome [@moons2025].
+Predicting a diagnosis already known at booking wastes an opportunity to use it directly in care. Combining outcomes that call for different actions can make the prediction hard to use [@vansmeden2021; @efthimiou2024; @moons2025].
 :::
 
 ## Write it up

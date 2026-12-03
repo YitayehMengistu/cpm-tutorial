@@ -30,7 +30,7 @@ Report variability across resamples and sites, alongside optimism-corrected aver
 ::: {.callout-warning}
 ## Avoid
 
-Use a final locked chronological evaluation for claims about future performance [@riley2024part2].
+Randomly resampling across years can conceal performance changes over time. Keep a chronological evaluation for claims about later patients [@riley2024part2].
 :::
 
 ## Side-by-side command map

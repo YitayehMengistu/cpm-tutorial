@@ -30,7 +30,7 @@ Compare the same metrics for a prespecified added marker. Use the supplied simul
 ::: {.callout-warning}
 ## Avoid
 
-Interpret performance as a group of measures. A Brier score describes prediction error, and a decision curve addresses the consequences of action. Avoid relying on accuracy, F1 or reclassification indices to choose a clinical model [@assel2017; @kerr2014; @vancalster2025].
+Choosing a model on accuracy, F1 or a reclassification index alone can hide poor calibration or low net benefit. Read prediction error and decision curves alongside discrimination [@assel2017; @kerr2014; @vancalster2025].
 :::
 
 ## Calibration hierarchy

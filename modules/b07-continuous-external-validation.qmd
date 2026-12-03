@@ -17,7 +17,7 @@ A change in population or care may affect the level, spread or uncertainty of pr
 
 ## Decisions you must make
 
-- Plan precision for R², the mean error, calibration slope and residual variation using Archer’s criteria. The Python worksheet combines transparent approximations for those four criteria under stated normality and score-spread assumptions. The verified CRAN pmvalsampsize 0.1.0 interface exposes the binary calculation [@archer2021; @riley2024part3; @pmvalsampsizer].
+- Plan precision for R², mean error, calibration slope and residual variation. The course scripts implement Archer’s four published equations for the continuous calculation. CRAN pmvalsampsize 0.1.0 documents the binary calculation [@archer2021; @riley2024part3; @pmvalsampsizer].
 - Apply the 2018–2022 equation and its preprocessing to 2023–2024. Preserve units, knots, transformations and any smearing formula [@riley2024part2; @hoogland2020; @duan1983].
 - Estimate intercept and slope updates on 2023. Re-estimate residual SD from that fit if updating the predictive distribution. Check performance and coverage on 2024 [@archer2021; @su2018].
 
@@ -30,7 +30,7 @@ Report original and updated model versions with their distinct evaluation sample
 ::: {.callout-warning}
 ## Avoid
 
-Choose the update strategy before inspecting the final held-out year. Preserve independent assessment of the new prediction intervals [@riley2024part2; @archer2021].
+Choosing the update strategy after inspecting the final held-out year lets those records influence the model. Keep 2024 separate for assessing the new predictions and intervals [@riley2024part2; @archer2021].
 :::
 
 ## Side-by-side command map
@@ -41,7 +41,7 @@ Run these commands from the directory containing `_quarto.yml`. Stata uses the c
 |---|---|---|---|
 | Run the example for 2-hour glucose | `do scripts/b07-continuous-external-validation.do ogtt_2h` | `Rscript scripts/b07-continuous-external-validation.R ogtt_2h` | `python scripts/b07-continuous-external-validation.py --outcome ogtt_2h` |
 
-: Entry points for the same example [@pmvalsampsizer; @statapmvalsampsize]
+: Entry points for the same example [@archer2021; @courseimplementation]
 
 ## Code
 
@@ -97,6 +97,23 @@ if __name__ == "__main__":
 - [Shared workflow source](https://github.com/YitayehMengistu/cpm-tutorial/tree/main/scripts)
 
 ## What you should see
+
+### Validation sample size
+
+Use an anticipated outcome SD of 1.45 mmol/L and an expected calibration slope of 1. Let $r$ denote the anticipated R², $s_Y$ the outcome SD and $\lambda$ the anticipated slope. Set the desired standard errors for R², mean error and slope to $0.0255$, $0.10/1.96$ and $0.051$. These target approximate 95% confidence interval widths of 0.10 for R², 0.20 mmol/L for mean error and 0.20 for slope. This example uses the same anticipated R² for all three regressions [@archer2021; @riley2024part3].
+
+| Criterion | Calculation before rounding up |
+| --- | --- |
+| R², equation 7 | $4r(1-r)^2/\mathrm{SE}(R^2)^2$ |
+| Mean observed minus mean predicted, equation 10 | $s_Y^2(1-r)/\mathrm{SE}(\mathrm{mean\ error})^2$ |
+| Calibration slope, equation 13 | $1+\lambda^2(1-r)/[r\,\mathrm{SE}(\lambda)^2]$ |
+| Residual variation, equation 14 | Smallest $n$ with $\sqrt{\max(\chi^2_{0.975,\nu}/\nu,\nu/\chi^2_{0.025,\nu})}\le 1.10$, where $\nu=n-2$ |
+
+: Archer’s planning equations using the calibration regression with intercept and slope [@archer2021]
+
+With $r=0.30$, the four criteria require 905, 566, 899 and 235 observations. The largest, 905, meets all four targets under these inputs. With $r=0.20$, slope precision drives the requirement to 1,539 observations. Assess precision for any planned site or subgroup comparison separately [@archer2021; @riley2024part3; @courseimplementation].
+
+### Temporal validation and updating
 
 | Validation | Records | Slope | Mean error | RMSE |
 | --- | ---: | ---: | ---: | ---: |

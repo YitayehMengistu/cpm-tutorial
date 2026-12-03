@@ -30,7 +30,7 @@ Run predictive mean matching with five donors and compare observed with imputed 
 ::: {.callout-warning}
 ## Avoid
 
-In validation, use the missing-data method intended for deployment without access to new outcomes. Use complete cases as a sensitivity analysis, and document how restricting to them changes the sample [@hoogland2020; @sisk2023].
+Using future outcomes to impute missing predictors during validation gives the workflow information unavailable at deployment. Compare the eligible sample with the complete-case subset [@hoogland2020; @sisk2023].
 :::
 
 ## Pooling and resampling

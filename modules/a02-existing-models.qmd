@@ -30,7 +30,7 @@ Validate a suitable published equation first. Consider updating when applicabili
 ::: {.callout-warning}
 ## Avoid
 
-Record proposed choices and departures from the protocol as they occur [@collins2024].
+Writing a protocol after inspecting the data obscures which decisions were made in advance. Date protocol changes as they occur [@collins2024].
 :::
 
 ## Decision record

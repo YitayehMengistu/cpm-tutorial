@@ -30,7 +30,7 @@ Report all mean-model results with their selected settings and compare RMSE, MAE
 ::: {.callout-warning}
 ## Avoid
 
-For a risk decision, derive a probability from a predictive distribution with checked calibration. A predicted mean or centile alone answers a different question [@riley2025bmj; @vickers2019].
+Treating a predicted mean or centile as a probability gives an invalid input for decision curves. Estimate the exceedance probability from a predictive distribution and check its calibration [@riley2025bmj; @vickers2019].
 :::
 
 ## Side-by-side command map

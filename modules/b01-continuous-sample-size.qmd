@@ -30,7 +30,7 @@ Assess individual-level precision alongside model-wide criteria, particularly fo
 ::: {.callout-warning}
 ## Avoid
 
-Justify input assumptions from comparable data or prior studies and rerun them across a plausible range [@riley2019part1; @riley2020].
+Treating the anticipated R² as certain can produce a fragile recruitment target. Recalculate the sample size across a plausible range [@riley2019part1; @riley2020].
 :::
 
 ## Side-by-side command map

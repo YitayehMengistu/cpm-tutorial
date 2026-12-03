@@ -30,7 +30,7 @@ Use the completed module mappings below as a report scaffold and check the wordi
 ::: {.callout-warning}
 ## Avoid
 
-Base appraisal responses on documented methods and evidence for the intended setting. Use the source paper’s decision framework for the overall domain judgements [@moons2025].
+Counting favourable responses can hide a serious concern in one domain. Use the source paper’s decision framework for the overall appraisal [@moons2025].
 :::
 
 ## Reporting worksheets

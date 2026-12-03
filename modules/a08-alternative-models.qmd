@@ -30,7 +30,7 @@ Keep the natural prevalence. Report all compared models and check their calibrat
 ::: {.callout-warning}
 ## Avoid
 
-Evaluate classification probabilities directly. A support vector machine decision score requires a calibration step. Use an explanation such as a SHAP plot to describe model behaviour, with any clinical interpretation limited to the predictive task [@sklearncalibration; @vangeloven2020].
+A raw support vector machine score can give misleading results in a probability-based decision curve. Calibrate the score inside the training procedure. Treat a SHAP plot as a description of fitted predictions [@sklearncalibration; @vangeloven2020].
 :::
 
 ## Method choices

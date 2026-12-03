@@ -30,7 +30,7 @@ Use at least 500 repetitions for the worked bootstrap. Repeat tuning or variable
 ::: {.callout-warning}
 ## Avoid
 
-Use repeated or nested cross-validation when a tuning-heavy comparison makes bootstrap refits impractical. Keep the test split outside the tuning procedure [@collins2024part1; @kapoor2023].
+Preprocessing or tuning on all rows before resampling lets the held-out data influence the model. Repeat those steps within each training split [@collins2024part1; @kapoor2023].
 :::
 
 ## Shrinkage

@@ -30,7 +30,7 @@ Save the coefficient covariance and residual degrees of freedom alongside the mo
 ::: {.callout-warning}
 ## Avoid
 
-Check empirical coverage on later records. If residual spread changes across predicted values or groups, examine whether a common residual SD can support the intended decisions [@riley2025bmj; @vancalster2025].
+Using one residual SD when error spread changes across the prediction range can give poor individual interval coverage. Check the intervals on later records [@riley2025bmj; @vancalster2025].
 :::
 
 ## Side-by-side command map
